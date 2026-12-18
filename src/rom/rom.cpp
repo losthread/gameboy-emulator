@@ -56,7 +56,8 @@ bool ParseROMHeader(ROM *rom)
    * 0x0148           ROM size
    * 0x0149           RAM size
    */
-  if (rom->data.size() < 0x150) 
+
+  if (rom->data.size() < 0x150)
     return false;
 
   // extract cartridge metadata
@@ -75,7 +76,7 @@ bool ParseROMHeader(ROM *rom)
   else
     return false;
 
-  // decode ram size
+  // decode RAM size
   switch (rom->ram_size)
   {
     case 0x00: rom->ram_bytes = 0; break;
@@ -88,7 +89,7 @@ bool ParseROMHeader(ROM *rom)
     default: return false;
   }
 
-  // check if loaded ROM matches with declared ROM size
+  // check if loaded ROM matches the declared ROM size
   if (rom->data.size() != rom->rom_bytes)
     return false;
 
@@ -97,17 +98,17 @@ bool ParseROMHeader(ROM *rom)
 
 
 /**
- * Inititalize the memory bank controller
+ * Initialize the memory bank controller
  */
 void InitMBC(ROM* rom)
 {
-  // init banking state
+  // initialize the banking state
   rom->rom_bank = 1;
   rom->ram_bank = 0;
   rom->banking_mode = 0;
   rom->external_ram_enabled = false;
 
-  // identify MBC type
+  // identify the MBC type
   switch (rom->cartridge_type)
   {
     // ROM only
@@ -118,7 +119,7 @@ void InitMBC(ROM* rom)
     // MBC 1
     case 0x01:
     case 0x02:
-    case 0x03:  
+    case 0x03:
       rom->mbc_type = 1;
       break;
 
@@ -127,12 +128,12 @@ void InitMBC(ROM* rom)
       break;
   }
 
-  // allocate cartridge ram
+  // allocate cartridge RAM
   rom->ram.resize(rom->ram_bytes, 0);
 }
 
 
-// read from ROM cartridge
+// read from the ROM cartridge
 uint8_t ReadROM(ROM* rom, uint16_t address)
 {
   /**
@@ -176,7 +177,7 @@ void WriteMBC(ROM* rom, uint16_t address, uint8_t value)
   if (rom->mbc_type != 1)
     return;
 
-  // ram enable if lower nibble is 0x0A
+  // enable RAM if lower nibble is 0x0A
   if (address < 0x2000)
     rom->external_ram_enabled = (value & 0x0F) == 0x0A;
 
