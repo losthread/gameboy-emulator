@@ -5,7 +5,7 @@
  * 2. Address range: 0x0000 to 0xFFFF
  * 3. Cartridge ROM: 0x0000 - 0x7FFF
  * 4. Video RAM (VRAM): 0x8000 - 0x9FFF
- * 5. External RAM: 0xA000 - 0xBFFF
+ * 5. Cartridge RAM: 0xA000 - 0xBFFF
  * 6. Work RAM (WRAM): 0xC000 - 0xDFFF
  * 7. Echo RAM: 0xE000 - 0xFDFF
  * 8. Object Attribute Memory (OAM): 0xFE00 - 0xFE9F
@@ -26,11 +26,91 @@ void initMemory(Memory *memory)
 // read a byte from memory
 uint8_t readMemory(Memory* memory, uint16_t address)
 {
+  // cartridge ROM
+  if (address <= 0x7FFF)
+    return ReadROM(memory->rom, address);
+
+  // VRAM
+  if (address <= 0x9FFF)
+    return ReadPPU(memory->ppu, address);
+
+  // cartridge RAM
+  if (address <= 0xBFFF)
+    return ReadCartridgeRAM(memory->rom, address);
+
+  /**
+   * WRAM and echo RAM
+   * since WRAM is jormanormal 8Kb memory and echo RAM is just its mirror
+   * and its not a part of any other hardware component either so no separate module for it (also OAM)
+   */
+  // WRAM
+  if (address <= 0xDFFF)
+    return memory->data[address];
+
+  if (address <= 0xFDFF)
+    return memory->data[address - 0x2000];
+
+  // OAM
+  if (address <= 0xFE9F)
+    return memory->data[address];
+
+  // unusable memory
+  if (address <= 0xFEFF)
+    return 0xFF;
+
+  // I/O registers, HRAM and IE
   return memory->data[address];
 }
 
 // write a byte to memory
-void writeMemory(Memory *memory, uint16_t address, uint8_t value)
+void writeMemory(Memory* memory, uint16_t address, uint8_t value)
 {
+  // cartridge ROM / MBC registers
+  if (address <= 0x7FFF)
+  {
+    WriteMBC(memory->rom, address, value);
+    return;
+  }
+
+  // VRAM
+  if (address <= 0x9FFF)
+  {
+    WritePPU(memory->ppu, address, value, memory->interrupt);
+    return;
+  }
+
+  // cartridge RAM
+  if (address <= 0xBFFF)
+  {
+    WriteCartridgeRAM(memory->rom, address, value);
+    return;
+  }
+
+  // WRAM
+  if (address <= 0xDFFF)
+  {
+    memory->data[address] = value;
+    return;
+  }
+
+  // Echo RAM
+  if (address <= 0xFDFF)
+  {
+    memory->data[address - 0x2000] = value;
+    return;
+  }
+
+  // OAM
+  if (address <= 0xFE9F)
+  {
+    WritePPU(memory->ppu, address, value, memory->interrupt);
+    return;
+  }
+
+  // Unusable memory
+  if (address <= 0xFEFF)
+    return;
+
+  // I/O registers, HRAM and IE
   memory->data[address] = value;
 }
