@@ -27,12 +27,12 @@ struct Memory
 };
 
 // init memory module
-void initMemory(Memory *memory);
+void InitMemory(Memory *memory);
 
 // read from memory
-uint8_t readMemory(Memory *memory, uint16_t address);
+uint8_t ReadMemory(Memory *memory, uint16_t address);
 
 // write to memory
-void writeMemory(Memory *memory, uint16_t address, uint8_t value);
+void WriteMemory(Memory *memory, uint16_t address, uint8_t value);
 
 #endif

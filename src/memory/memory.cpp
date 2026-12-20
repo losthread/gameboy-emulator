@@ -18,13 +18,13 @@
 #include <cstring>
 
 // initialize memory
-void initMemory(Memory *memory)
+void InitMemory(Memory *memory)
 {
   std::memset(memory->data, 0, sizeof(memory->data));
 }
 
 // read a byte from memory
-uint8_t readMemory(Memory* memory, uint16_t address)
+uint8_t ReadMemory(Memory* memory, uint16_t address)
 {
   // cartridge ROM
   if (address <= 0x7FFF)
@@ -63,7 +63,7 @@ uint8_t readMemory(Memory* memory, uint16_t address)
 }
 
 // write a byte to memory
-void writeMemory(Memory* memory, uint16_t address, uint8_t value)
+void WriteMemory(Memory* memory, uint16_t address, uint8_t value)
 {
   // cartridge ROM / MBC registers
   if (address <= 0x7FFF)
