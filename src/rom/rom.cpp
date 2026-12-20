@@ -5,7 +5,7 @@
  * Cartridge maps ROM data into the memory address space.
  * 
  * Memory Map
- * Start	End	Description	Notes
+ * Start	End	Description
  * 0000	3FFF	16 KiB ROM bank 00	From cartridge, usually a fixed bank
  * 4000	7FFF	16 KiB ROM Bank 01–NN	From cartridge, switchable bank via mapper (if any)
  * 8000	9FFF	8 KiB Video RAM (VRAM)	In CGB mode, switchable bank 0/1
@@ -19,7 +19,7 @@
  * FF80	FFFE	High RAM (HRAM)	
  * FFFF	FFFF	Interrupt Enable register (IE)
  * 
- * for the ROM and MBCs ew only need the 1st, 2nd and 4th part
+ * for the ROM and MBCs we only need the 1st, 2nd and 4th part
  */
 
 #include "rom.hpp"
@@ -97,9 +97,7 @@ bool ParseROMHeader(ROM *rom)
 }
 
 
-/**
- * Initialize the memory bank controller
- */
+// init memory bank controller
 void InitMBC(ROM* rom)
 {
   // initialize the banking state

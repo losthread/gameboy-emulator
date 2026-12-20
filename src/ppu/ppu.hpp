@@ -37,16 +37,16 @@ struct PPU
   bool stat_line;
 };
 
-// Initialize PPU
-void InitializePPU(PPU* ppu);
+// initialize PPU
+void InitializePPU(PPU *ppu);
 
-// Read PPU memory and registers
-uint8_t ReadPPU(PPU* ppu, uint16_t address);
+// read PPU memory and registers
+uint8_t ReadPPU(PPU *ppu, uint16_t address);
 
-// Write PPU memory and registers
-void WritePPU(PPU* ppu, uint16_t address, uint8_t value, Interrupt* interrupt);
+// write PPU memory and registers
+void WritePPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt);
 
-// Update PPU timing and rendering
-void UpdatePPU(PPU* ppu, uint32_t cycles, Interrupt* interrupt);
+// update PPU timing and rendering
+void UpdatePPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt);
 
 #endif

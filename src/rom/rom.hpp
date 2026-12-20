@@ -1,6 +1,6 @@
 /**
  * @author: Parth Naik
- * Gameboy ROM loader header
+ * Gameboy ROM loader module
  */
 
 #ifndef ROM_HPP
@@ -31,15 +31,25 @@ struct ROM
   bool external_ram_enabled;
 };
 
+// load ROM file into memory
 bool LoadROM(ROM* rom, const char* path);
+
+// parse the rom header
 bool ParseROMHeader(ROM* rom);
 
+// init memory bank controller
 void InitMBC(ROM* rom);
 
+// read from cartridge ROM
 uint8_t ReadROM(ROM* rom, uint16_t address);
+
+// write to cartridge ROM
 void WriteMBC(ROM* rom, uint16_t address, uint8_t value);
 
+// read cartridge RAM
 uint8_t ReadCartridgeRAM(ROM* rom, uint16_t address);
+
+// write to cartridge RAM
 void WriteCartridgeRAM(ROM* rom, uint16_t address, uint8_t value);
 
 #endif

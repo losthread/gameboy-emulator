@@ -1,16 +1,29 @@
 /**
  * @author: Parth Naik
- * Header for RAM module for the emulator
+ * RAM module for the emulator
  */
 
 #ifndef MEMORY_HPP
 #define MEMORY_HPP
 
+#include "rom.hpp"
+#include "interrupt.hpp"
+#include "joypad.hpp"
+#include "serial.hpp"
+#include "ppu.hpp"
+#include "timer.hpp"
 #include <cstdint>
 
 struct Memory
 {
   uint8_t data[0x10000];
+
+  ROM *rom;
+  PPU *ppu;
+  Interrupt *interrupt;
+  Joypad *joypad;
+  Serial *serial;
+  Timer *timer;
 };
 
 void initMemory(Memory *memory);

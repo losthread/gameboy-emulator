@@ -1,8 +1,19 @@
+/**
+ * @author: Parth Naik
+ * gameboy timer module.
+ * Handles the system divider and programmable timer.
+ *
+ * Register   Address   Purpose
+ * DIV        0xFF04    Counts system clock cycles.
+ * TIMA       0xFF05    Increases at a selected timer frequency.
+ * TMA        0xFF06    Stores the value TIMA resets to after overflow.
+ * TAC        0xFF07    Controls the timer and selects its frequency.
+ */
 
 #include "timer.hpp"
 
-//gGet the timer signal based on TAC and DIV
-static bool timer_signal(Timer* timer)
+// get the timer signal based on TAC and DIV
+static bool timer_signal(Timer *timer)
 {
   if (!(timer->control & 0x04))
     return false;
@@ -14,8 +25,9 @@ static bool timer_signal(Timer* timer)
   return (timer->divider & (1 << bit)) != 0;
 }
 
+
 // increment TIMA
-static void increment_counter(Timer* timer)
+static void increment_counter(Timer *timer)
 {
   if (timer->reload_delay > 0)
     return;
@@ -27,8 +39,9 @@ static void increment_counter(Timer* timer)
     timer->reload_delay = 4;
 }
 
+
 // init the timer
-void InitTimer(Timer* timer)
+void InitTimer(Timer *timer)
 {
   timer->divider = 0;
   timer->counter = 0;
@@ -37,8 +50,9 @@ void InitTimer(Timer* timer)
   timer->reload_delay = 0;
 }
 
+
 // update timer based on CPU clock cycles
-void UpdateTimer(Timer* timer, uint32_t cycles, uint8_t* interrupt_flags)
+void UpdateTimer(Timer *timer, uint32_t cycles, uint8_t *interrupt_flags)
 {
   while (cycles--)
   {
@@ -67,8 +81,9 @@ void UpdateTimer(Timer* timer, uint32_t cycles, uint8_t* interrupt_flags)
   }
 }
 
+
 // read timer registers
-uint8_t ReadTimer(Timer* timer, uint16_t address)
+uint8_t ReadTimer(Timer *timer, uint16_t address)
 {
   switch (address)
   {
@@ -81,8 +96,9 @@ uint8_t ReadTimer(Timer* timer, uint16_t address)
   }
 }
 
+
 // write timer registers
-void WriteTimer(Timer* timer, uint16_t address, uint8_t value)
+void WriteTimer(Timer *timer, uint16_t address, uint8_t value)
 {
   switch (address)
   {
