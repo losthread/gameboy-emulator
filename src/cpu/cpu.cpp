@@ -30,7 +30,7 @@ DEFINE_REGISTER_PAIR(HL, h, l, 0xFF)
 
 
 // init CPU
-void InitializeCPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
+void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
 {
   cpu->a = 0x01;
   cpu->f = 0xB0;
@@ -61,28 +61,28 @@ void InitializeCPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
 
 
 // fetch a data byte from cpu
-static uint8_t fetchByte(CPU *cpu)
+static uint8_t fetch_byte(CPU *cpu)
 {
-  uint8_t value = ReadMemory(cpu->memory, cpu->pc);
+  uint8_t value = Read_memory(cpu->memory, cpu->pc);
   cpu->pc++;
 
   return value;
 }
 
 // fetch a data word from cpu
-static uint16_t fetchWord(CPU *cpu)
+static uint16_t fetch_word(CPU *cpu)
 {
-  uint16_t low = static_cast<uint16_t>(fetchByte(cpu));
-  uint16_t high = static_cast<uint16_t>(fetchByte(cpu));
+  uint16_t low = static_cast<uint16_t>(fetch_byte(cpu));
+  uint16_t high = static_cast<uint16_t>(fetch_byte(cpu));
 
   return (high << 8) | low;
 }
 
 
 // interrupt handler
-void HandleInterrupt(CPU *cpu)
+void Handle_interrupt(CPU *cpu)
 {
-  if (!HasPendingInterrupt(cpu->interrupt))
+  if (!Has_pending_interrupt(cpu->interrupt))
     return;
 
   if (!cpu->ime)
@@ -91,18 +91,18 @@ void HandleInterrupt(CPU *cpu)
   cpu->ime = false;
   cpu->halted = false;
 
-  uint16_t vector = GetInterruptVector(cpu->interrupt);
+  uint16_t vector = Get_interrupt_vector(cpu->interrupt);
 
   if (vector == 0)
     return;
 
   cpu->sp--;
-  WriteMemory(cpu->memory, cpu->sp, cpu->pc & 0xFF);
+  Write_memory(cpu->memory, cpu->sp, cpu->pc & 0xFF);
 
   cpu->sp--;
-  WriteMemory(cpu->memory, cpu->sp, cpu->pc >> 8);
+  Write_memory(cpu->memory, cpu->sp, cpu->pc >> 8);
 
-  ClearInterrupt(cpu->interrupt, vector);
+  Clear_interrupt(cpu->interrupt, vector);
 
   cpu->pc = vector;
   cpu->cycles += 20;
@@ -110,9 +110,9 @@ void HandleInterrupt(CPU *cpu)
 
 
 // one cpu cycle loop (fetch, decode, execute)
-void StepCPU(CPU *cpu)
+void Step_CPU(CPU *cpu)
 {
-  HandleInterrupt(cpu);
+  Handle_interrupt(cpu);
   
   if (cpu->halted || cpu->stopped)
   {
@@ -121,7 +121,7 @@ void StepCPU(CPU *cpu)
   }
 
 
-  uint8_t opcode = fetchByte(cpu);
+  uint8_t opcode = fetch_byte(cpu);
 
   switch (opcode)
   {

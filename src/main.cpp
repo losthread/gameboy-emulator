@@ -30,20 +30,21 @@
 
   Memory memory = {};
   ROM cartridge = {};
+  Interrupt interrupt = {};
   CPU cpu = {};
 
-  if (!LoadROM(&cartridge, argv[1]))
+  if (!Load_ROM(&cartridge, argv[1]))
   {
     std::cerr << "Failed to load ROM\n";
     return 1;
   }
 
-  initMemory(&memory, &cartridge);
-  initCPU(&cpu, &memory);
+  Init_memory(&memory);
+  Initialize_CPU(&cpu, &memory, &interrupt);
 
   while (true)
   {
-    cpuStep(&cpu);
+    Step_CPU(&cpu);
   }
 
   return 0;

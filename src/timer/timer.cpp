@@ -41,7 +41,7 @@ static void increment_counter(Timer *timer)
 
 
 // init the timer
-void InitTimer(Timer *timer)
+void Init_timer(Timer *timer)
 {
   timer->divider = 0;
   timer->counter = 0;
@@ -52,7 +52,7 @@ void InitTimer(Timer *timer)
 
 
 // update timer based on CPU clock cycles
-void UpdateTimer(Timer *timer, uint32_t cycles, uint8_t *interrupt_flags)
+void Update_timer(Timer *timer, uint32_t cycles, uint8_t *interrupt_flags)
 {
   while (cycles--)
   {
@@ -83,7 +83,7 @@ void UpdateTimer(Timer *timer, uint32_t cycles, uint8_t *interrupt_flags)
 
 
 // read timer registers
-uint8_t ReadTimer(Timer *timer, uint16_t address)
+uint8_t Read_timer(Timer *timer, uint16_t address)
 {
   switch (address)
   {
@@ -98,7 +98,7 @@ uint8_t ReadTimer(Timer *timer, uint16_t address)
 
 
 // write timer registers
-void WriteTimer(Timer *timer, uint16_t address, uint8_t value)
+void Write_timer(Timer *timer, uint16_t address, uint8_t value)
 {
   switch (address)
   {

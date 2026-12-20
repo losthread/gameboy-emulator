@@ -30,15 +30,15 @@ struct Joypad
 };
 
 // init joypad
-void InitializeJoypad(Joypad *joypad);
+void Initialize_joypad(Joypad *joypad);
 
 // read JOYP register
-uint8_t ReadJoypad(Joypad *joypad);
+uint8_t Read_joypad(Joypad *joypad);
 
 // write JOYP register
-void WriteJoypad(Joypad *joypad, uint8_t value);
+void Write_joypad(Joypad *joypad, uint8_t value);
 
 // set button state
-void SetJoypadButton(Joypad *joypad, uint8_t button, bool pressed, Interrupt *interrupt);
+void Set_joypad_button(Joypad *joypad, uint8_t button, bool pressed, Interrupt *interrupt);
 
 #endif

@@ -17,7 +17,7 @@
 #include "interrupt.hpp"
 
 // init the interrupts
-void InitializeInterrupt(Interrupt *interrupt)
+void Initialize_interrupt(Interrupt *interrupt)
 {
   interrupt->flags = 0;
   interrupt->enable = 0;
@@ -25,7 +25,7 @@ void InitializeInterrupt(Interrupt *interrupt)
 
 
 // read interrupt registers
-uint8_t ReadInterrupts(Interrupt *interrupt, uint16_t address)
+uint8_t Read_interrupts(Interrupt *interrupt, uint16_t address)
 {
   switch (address)
   {
@@ -43,7 +43,7 @@ uint8_t ReadInterrupts(Interrupt *interrupt, uint16_t address)
 
 
 // write interrupt registers
-void WriteInterrupt(Interrupt *interrupt, uint16_t address, uint8_t value)
+void Write_interrupt(Interrupt *interrupt, uint16_t address, uint8_t value)
 {
   switch (address)
   {
@@ -59,7 +59,7 @@ void WriteInterrupt(Interrupt *interrupt, uint16_t address, uint8_t value)
 
 
 // request an interrupt
-void RequestInterrupt(Interrupt *interrupt, uint8_t bit)
+void Request_interrupt(Interrupt *interrupt, uint8_t bit)
 {
   if (bit < 5)
     interrupt->flags |= (1 << bit);
@@ -67,14 +67,14 @@ void RequestInterrupt(Interrupt *interrupt, uint8_t bit)
 
 
 // check for pending interrupts
-bool HasPendingInterrupt(Interrupt *interrupt)
+bool Has_pending_interrupt(Interrupt *interrupt)
 {
   return (interrupt->flags & interrupt->enable & 0x1F) != 0;
 }
 
 
 // get the highest priority interrupt vector
-uint16_t GetInterruptVector(Interrupt *interrupt)
+uint16_t Get_interrupt_vector(Interrupt *interrupt)
 {
   uint8_t pending = interrupt->flags & interrupt->enable & 0x1F;
 
@@ -89,7 +89,7 @@ uint16_t GetInterruptVector(Interrupt *interrupt)
 
 
 // clear an interrupt request
-void ClearInterrupt(Interrupt *interrupt, uint8_t bit)
+void Clear_interrupt(Interrupt *interrupt, uint8_t bit)
 {
   if (bit < 5)
     interrupt->flags &= ~(1 << bit);

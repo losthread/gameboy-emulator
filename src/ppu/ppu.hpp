@@ -38,15 +38,15 @@ struct PPU
 };
 
 // initialize PPU
-void InitializePPU(PPU *ppu);
+void Initialize_PPU(PPU *ppu);
 
 // read PPU memory and registers
-uint8_t ReadPPU(PPU *ppu, uint16_t address);
+uint8_t Read_PPU(PPU *ppu, uint16_t address);
 
 // write PPU memory and registers
-void WritePPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt);
+void Write_PPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt);
 
 // update PPU timing and rendering
-void UpdatePPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt);
+void Update_PPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt);
 
 #endif

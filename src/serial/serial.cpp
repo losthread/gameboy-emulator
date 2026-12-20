@@ -12,7 +12,7 @@
 #include "interrupt.hpp"
 
 // init serial module
-void InitializeSerial(Serial *serial)
+void Initialize_serial(Serial *serial)
 {
   serial->data = 0;
   serial->control = 0;
@@ -21,7 +21,7 @@ void InitializeSerial(Serial *serial)
 
 
 // read serial module
-uint8_t ReadSerial(Serial *serial, uint16_t address)
+uint8_t Read_serial(Serial *serial, uint16_t address)
 {
   switch (address)
   {
@@ -38,7 +38,7 @@ uint8_t ReadSerial(Serial *serial, uint16_t address)
 
 
 // write serial module
-void WriteSerial(Serial *serial, uint16_t address, uint8_t value)
+void Write_serial(Serial *serial, uint16_t address, uint8_t value)
 {
   switch (address)
   {
@@ -55,7 +55,7 @@ void WriteSerial(Serial *serial, uint16_t address, uint8_t value)
 
 
 // update serial module
-void UpdateSerial(Serial *serial, uint32_t cycles, Interrupt *interrupt)
+void Update_serial(Serial *serial, uint32_t cycles, Interrupt *interrupt)
 {
   // check if transfer is active and uses internal clock
   if (!(serial->control & 0x80) || !(serial->control & 0x01))
@@ -72,6 +72,6 @@ void UpdateSerial(Serial *serial, uint32_t cycles, Interrupt *interrupt)
     serial->control &= ~0x80;
 
     // request serial interrupt
-    RequestInterrupt(interrupt, 3);
+    Request_interrupt(interrupt, 3);
   }
 }

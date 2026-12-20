@@ -57,7 +57,7 @@ static void update_stat(PPU *ppu, Interrupt *interrupt)
 
   // req interrupt only on a rising edge
   if (interrupt_line && !ppu->stat_line)
-    RequestInterrupt(interrupt, 1);
+    Request_interrupt(interrupt, 1);
 
   ppu->stat_line = interrupt_line;
 }
@@ -265,7 +265,7 @@ static void render_scanline(PPU *ppu)
 
 
 // initialize PPU
-void InitializePPU(PPU *ppu)
+void Initialize_PPU(PPU *ppu)
 {
   *ppu = {};
 
@@ -280,7 +280,7 @@ void InitializePPU(PPU *ppu)
 
 
 // read PPU memory and registers
-uint8_t ReadPPU(PPU *ppu, uint16_t address)
+uint8_t Read_PPU(PPU *ppu, uint16_t address)
 {
   if (address >= 0x8000 && address <= 0x9FFF)
   {
@@ -320,7 +320,7 @@ uint8_t ReadPPU(PPU *ppu, uint16_t address)
 
 
 // write PPU memory and registers
-void WritePPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt)
+void Write_PPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt)
 {
   if (address >= 0x8000 && address <= 0x9FFF)
   {
@@ -405,7 +405,7 @@ void WritePPU(PPU *ppu, uint16_t address, uint8_t value, Interrupt *interrupt)
 
 
 // update PPU timing and rendering
-void UpdatePPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt)
+void Update_PPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt)
 {
   if (!(ppu->lcdc & 0x80))
     return;
@@ -445,7 +445,7 @@ void UpdatePPU(PPU *ppu, uint32_t cycles, Interrupt *interrupt)
           if (ppu->ly == 144)
           {
             set_mode(ppu, 1, interrupt);
-            RequestInterrupt(interrupt, 0);
+            Request_interrupt(interrupt, 0);
           }
           else
             set_mode(ppu, 2, interrupt);

@@ -42,12 +42,12 @@ struct CPU
 };
 
 // init CPU
-void InitializeCPU(CPU *cpu, Memory *memory, Interrupt *interrupt);
+void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt);
 
 // one CPU cycle
-void StepCPU(CPU *cpu);
+void Step_CPU(CPU *cpu);
 
 // interrupt handler
-void HandleInterrupt(CPU *cpu);
+void Handle_interrupt(CPU *cpu);
 
 #endif

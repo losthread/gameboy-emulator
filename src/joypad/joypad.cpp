@@ -37,7 +37,7 @@ static uint8_t get_button_state(Joypad* joypad)
 
 
 // init joypad
-void InitializeJoypad(Joypad* joypad)
+void Initialize_joypad(Joypad* joypad)
 {
   joypad->select = 0x30;
   joypad->buttons = 0;
@@ -46,21 +46,21 @@ void InitializeJoypad(Joypad* joypad)
 
 
 // read JOYP register
-uint8_t ReadJoypad(Joypad* joypad)
+uint8_t Read_joypad(Joypad* joypad)
 {
   return 0xC0 | joypad->select | get_button_state(joypad);
 }
 
 
 // write JOYP register
-void WriteJoypad(Joypad* joypad, uint8_t value)
+void Write_joypad(Joypad* joypad, uint8_t value)
 {
   joypad->select = value & 0x30;
 }
 
 
 // set btn state
-void SetJoypadButton(Joypad* joypad, uint8_t button, bool pressed, Interrupt* interrupt)
+void Set_joypad_button(Joypad* joypad, uint8_t button, bool pressed, Interrupt* interrupt)
 {
   if (button > BUTTON_START)
     return;
@@ -93,5 +93,5 @@ void SetJoypadButton(Joypad* joypad, uint8_t button, bool pressed, Interrupt* in
 
   // request joypad interrupt on a high to low transition
   if (old_state & ~new_state)
-    RequestInterrupt(interrupt, 4);
+    Request_interrupt(interrupt, 4);
 }

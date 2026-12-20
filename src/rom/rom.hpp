@@ -32,24 +32,24 @@ struct ROM
 };
 
 // load ROM file into memory
-bool LoadROM(ROM* rom, const char* path);
+bool Load_ROM(ROM* rom, const char* path);
 
 // parse the rom header
-bool ParseROMHeader(ROM* rom);
+bool Parse_ROM_header(ROM* rom);
 
 // init memory bank controller
-void InitMBC(ROM* rom);
+void Init_MBC(ROM* rom);
 
 // read from cartridge ROM
-uint8_t ReadROM(ROM* rom, uint16_t address);
+uint8_t Read_ROM(ROM* rom, uint16_t address);
 
 // write to cartridge ROM
-void WriteMBC(ROM* rom, uint16_t address, uint8_t value);
+void Write_MBC(ROM* rom, uint16_t address, uint8_t value);
 
 // read cartridge RAM
-uint8_t ReadCartridgeRAM(ROM* rom, uint16_t address);
+uint8_t Read_cartridge_RAM(ROM* rom, uint16_t address);
 
 // write to cartridge RAM
-void WriteCartridgeRAM(ROM* rom, uint16_t address, uint8_t value);
+void Write_cartridge_RAM(ROM* rom, uint16_t address, uint8_t value);
 
 #endif

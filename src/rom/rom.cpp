@@ -27,7 +27,7 @@
 #include <iterator>
 
 // load ROM file into memory
-bool LoadROM(ROM *rom, const char* path)
+bool Load_ROM(ROM *rom, const char* path)
 {
   // read the file
   std::ifstream file(path, std::ios::binary);
@@ -47,7 +47,7 @@ bool LoadROM(ROM *rom, const char* path)
 
 
 // parse the rom header
-bool ParseROMHeader(ROM *rom)
+bool Parse_ROM_header(ROM *rom)
 {
   /**
    * address          content
@@ -98,7 +98,7 @@ bool ParseROMHeader(ROM *rom)
 
 
 // init memory bank controller
-void InitMBC(ROM* rom)
+void Init_MBC(ROM* rom)
 {
   // initialize the banking state
   rom->rom_bank = 1;
@@ -132,7 +132,7 @@ void InitMBC(ROM* rom)
 
 
 // read from the ROM cartridge
-uint8_t ReadROM(ROM* rom, uint16_t address)
+uint8_t Read_ROM(ROM* rom, uint16_t address)
 {
   /**
    * each rom bank is 0x4000 bytes = 16kb
@@ -170,7 +170,7 @@ uint8_t ReadROM(ROM* rom, uint16_t address)
 
 
 // handle memory bank register writes
-void WriteMBC(ROM* rom, uint16_t address, uint8_t value)
+void Write_MBC(ROM* rom, uint16_t address, uint8_t value)
 {
   if (rom->mbc_type != 1)
     return;
@@ -199,7 +199,7 @@ void WriteMBC(ROM* rom, uint16_t address, uint8_t value)
 
 
 // read cartridge RAM
-uint8_t ReadCartridgeRAM(ROM* rom, uint16_t address)
+uint8_t Read_cartridge_RAM(ROM* rom, uint16_t address)
 {
   if (!rom->external_ram_enabled || rom->ram.empty())
     return 0xFF;
@@ -222,7 +222,7 @@ uint8_t ReadCartridgeRAM(ROM* rom, uint16_t address)
 
 
 // write cartridge RAM
-void WriteCartridgeRAM(ROM* rom, uint16_t address, uint8_t value)
+void Write_cartridge_RAM(ROM* rom, uint16_t address, uint8_t value)
 {
   if (!rom->external_ram_enabled || rom->ram.empty())
     return;

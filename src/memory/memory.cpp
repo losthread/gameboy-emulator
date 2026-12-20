@@ -18,25 +18,25 @@
 #include <cstring>
 
 // initialize memory
-void InitMemory(Memory *memory)
+void Init_memory(Memory *memory)
 {
   std::memset(memory->data, 0, sizeof(memory->data));
 }
 
 // read a byte from memory
-uint8_t ReadMemory(Memory* memory, uint16_t address)
+uint8_t Read_memory(Memory* memory, uint16_t address)
 {
   // cartridge ROM
   if (address <= 0x7FFF)
-    return ReadROM(memory->rom, address);
+    return Read_ROM(memory->rom, address);
 
   // VRAM
   if (address <= 0x9FFF)
-    return ReadPPU(memory->ppu, address);
+    return Read_PPU(memory->ppu, address);
 
   // cartridge RAM
   if (address <= 0xBFFF)
-    return ReadCartridgeRAM(memory->rom, address);
+    return Read_cartridge_RAM(memory->rom, address);
 
   /**
    * WRAM and echo RAM
@@ -63,26 +63,26 @@ uint8_t ReadMemory(Memory* memory, uint16_t address)
 }
 
 // write a byte to memory
-void WriteMemory(Memory* memory, uint16_t address, uint8_t value)
+void Write_memory(Memory* memory, uint16_t address, uint8_t value)
 {
   // cartridge ROM / MBC registers
   if (address <= 0x7FFF)
   {
-    WriteMBC(memory->rom, address, value);
+    Write_MBC(memory->rom, address, value);
     return;
   }
 
   // VRAM
   if (address <= 0x9FFF)
   {
-    WritePPU(memory->ppu, address, value, memory->interrupt);
+    Write_PPU(memory->ppu, address, value, memory->interrupt);
     return;
   }
 
   // cartridge RAM
   if (address <= 0xBFFF)
   {
-    WriteCartridgeRAM(memory->rom, address, value);
+    Write_cartridge_RAM(memory->rom, address, value);
     return;
   }
 
@@ -103,7 +103,7 @@ void WriteMemory(Memory* memory, uint16_t address, uint8_t value)
   // OAM
   if (address <= 0xFE9F)
   {
-    WritePPU(memory->ppu, address, value, memory->interrupt);
+    Write_PPU(memory->ppu, address, value, memory->interrupt);
     return;
   }
 
