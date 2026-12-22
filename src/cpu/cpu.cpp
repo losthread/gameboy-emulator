@@ -149,9 +149,9 @@ static void write_r16(CPU *cpu, uint8_t reg, uint16_t value)
 {
   switch (reg)
   {
-    case 0: cpu->b = value >> 8; cpu->c = value & 0; break;
-    case 1: cpu->d = value >> 8; cpu->e = value & 0; break;
-    case 2: cpu->h = value >> 8; cpu->l = value & 0; break;
+    case 0: cpu->b = value >> 8; cpu->c = value & 0xFF; break;
+    case 1: cpu->d = value >> 8; cpu->e = value & 0xFF; break;
+    case 2: cpu->h = value >> 8; cpu->l = value & 0xFF; break;
     case 3: cpu->sp = value; break;
   }
 }
@@ -391,7 +391,7 @@ static void cb_prefix_operation(CPU *cpu, uint8_t operation)
         case 6: r = (v >> 4) | (v << 4); break; // SWAP
         case 7: c = v & 1; r = v >> 1; break; // SRL
       }
-      set_flag(cpu, FLAG_Z, r = 0);
+      set_flag(cpu, FLAG_Z, false);
       set_flag(cpu, FLAG_N, false);
       set_flag(cpu, FLAG_H, false);
       set_flag(cpu, FLAG_C, c);
