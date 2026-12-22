@@ -24,7 +24,7 @@ void Init_memory(Memory *memory)
 }
 
 // read a byte from memory
-uint8_t Read_memory(Memory* memory, uint16_t address)
+uint8_t Read_memory(Memory *memory, uint16_t address)
 {
   // cartridge ROM
   if (address <= 0x7FFF)
@@ -63,7 +63,7 @@ uint8_t Read_memory(Memory* memory, uint16_t address)
 }
 
 // write a byte to memory
-void Write_memory(Memory* memory, uint16_t address, uint8_t value)
+void Write_memory(Memory *memory, uint16_t address, uint8_t value)
 {
   // cartridge ROM / MBC registers
   if (address <= 0x7FFF)

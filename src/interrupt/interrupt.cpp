@@ -25,7 +25,7 @@ void Initialize_interrupt(Interrupt *interrupt)
 
 
 // read interrupt registers
-uint8_t Read_interrupts(Interrupt *interrupt, uint16_t address)
+uint8_t Read_interrupt(Interrupt *interrupt, uint16_t address)
 {
   switch (address)
   {
