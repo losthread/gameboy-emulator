@@ -12,8 +12,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(
   gameboy
-  test_cpu
-  tests/test_cpu.cpp
   src/main.cpp
   src/cpu/cpu.cpp
   src/interrupt/interrupt.cpp
