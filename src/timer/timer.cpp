@@ -41,7 +41,7 @@ static void increment_counter(Timer *timer)
 
 
 // init the timer
-void Init_timer(Timer *timer)
+void Initialize_timer(Timer *timer)
 {
   timer->divider = 0;
   timer->counter = 0;

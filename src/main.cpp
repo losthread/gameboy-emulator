@@ -38,7 +38,7 @@
   CPU cpu = {};
 
   Initialize_PPU(&ppu);
-  Init_timer(&timer);
+  Initialize_timer(&timer);
   Initialize_serial(&serial);
 
   memory.ppu = &ppu;
@@ -54,7 +54,7 @@
     return 1;
   }
 
-  Init_memory(&memory);
+  Initialize_memory(&memory);
   Initialize_CPU(&cpu, &memory, &interrupt);
 
   while (true)

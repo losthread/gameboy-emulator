@@ -18,7 +18,7 @@ struct Timer
 };
 
 // Initialize the timer
-void Init_timer(Timer *timer);
+void Initialize_timer(Timer *timer);
 
 // Update timer based on CPU clock cycles
 void Update_timer(Timer *timer, uint32_t cycles, uint8_t *interrupt_flags);

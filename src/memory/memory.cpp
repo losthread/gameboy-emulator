@@ -18,7 +18,7 @@
 #include <cstring>
 
 // initialize memory
-void Init_memory(Memory *memory)
+void Initialize_memory(Memory *memory)
 {
   std::memset(memory->data, 0, sizeof(memory->data));
 }

@@ -27,7 +27,7 @@ struct Memory
 };
 
 // init memory module
-void Init_memory(Memory *memory);
+void Initialize_memory(Memory *memory);
 
 // read from memory
 uint8_t Read_memory(Memory *memory, uint16_t address);
