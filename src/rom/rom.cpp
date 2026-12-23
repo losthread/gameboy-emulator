@@ -98,7 +98,7 @@ bool Parse_ROM_header(ROM *rom)
 
 
 // init memory bank controller
-void Init_MBC(ROM* rom)
+void Initialize_MBC(ROM* rom)
 {
   // initialize the banking state
   rom->rom_bank = 1;

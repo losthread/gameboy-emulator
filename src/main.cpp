@@ -38,8 +38,13 @@
   CPU cpu = {};
 
   Initialize_PPU(&ppu);
+  Initialize_memory(&memory);
+  Initialize_MBC(&cartridge);
   Initialize_timer(&timer);
   Initialize_serial(&serial);
+  Initialize_joypad(&joypad);
+  Initialize_interrupt(&interrupt);
+  Initialize_CPU(&cpu, &memory, &interrupt);
 
   memory.ppu = &ppu;
   memory.timer = &timer;

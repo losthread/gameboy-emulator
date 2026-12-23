@@ -38,7 +38,7 @@ bool Load_ROM(ROM* rom, const char* path);
 bool Parse_ROM_header(ROM* rom);
 
 // init memory bank controller
-void Init_MBC(ROM* rom);
+void Initialize_MBC(ROM* rom);
 
 // read from cartridge ROM
 uint8_t Read_ROM(ROM* rom, uint16_t address);
