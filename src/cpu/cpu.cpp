@@ -391,7 +391,7 @@ static void cb_prefix_operation(CPU *cpu, uint8_t operation)
         case 6: r = (v >> 4) | (v << 4); break; // SWAP
         case 7: c = v & 1; r = v >> 1; break; // SRL
       }
-      set_flag(cpu, FLAG_Z, false);
+      set_flag(cpu, FLAG_Z, r == 0);
       set_flag(cpu, FLAG_N, false);
       set_flag(cpu, FLAG_H, false);
       set_flag(cpu, FLAG_C, c);
