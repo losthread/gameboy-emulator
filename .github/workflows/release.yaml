@@ -23,49 +23,30 @@ jobs:
           - os: windows-latest
             name: windows-x86_64
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{matrix.os}}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Install SDL3 (macOS)
-        if: runner.os == 'macOS'
-        run: brew install sdl3 pkg-config
-
-      - name: Install SDL3 (Linux)
-        if: runner.os == 'Linux'
-        uses: libsdl-org/setup-sdl@main
-        with:
-          version: 3-latest
-          install-linux-dependencies: true
-
-      - name: Install SDL3 (Windows)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-sdl3
-            mingw-w64-ucrt-x86_64-pkgconf
+        uses: actions/checkout@v4
 
       - name: Build (macOS/Linux)
         if: runner.os != 'Windows'
         run: |
-          clang++ -std=c++17 emulator.cpp $(pkg-config --cflags --libs sdl3) -o gameboy-${{ matrix.name }}
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          cp build/gameboy gameboy-${{matrix.name }}
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
-        shell: msys2 {0}
         run: |
-          g++ -std=c++17 emulator.cpp $(pkg-config --cflags --libs sdl3) -o gameboy-${{ matrix.name }}.exe
+          cmake -S . -B build
+          cmake --build build --config Release
+          Copy-Item build/Release/gameboy.exe gameboy-${{matrix.name }}.exe
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: gameboy-${{ matrix.name }}
+          name: gameboy-${matrix.name}}
           path: gameboy-*
 
   release:
