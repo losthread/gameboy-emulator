@@ -28,10 +28,25 @@
     return 1;
   }
 
+  PPU ppu = {};
   Memory memory = {};
   ROM cartridge = {};
+  Timer timer = {};
+  Serial serial = {};
+  Joypad joypad = {};
   Interrupt interrupt = {};
   CPU cpu = {};
+
+  Initialize_PPU(&ppu);
+  Init_timer(&timer);
+  Initialize_serial(&serial);
+
+  memory.ppu = &ppu;
+  memory.timer = &timer;
+  memory.serial = &serial;
+  memory.joypad = &joypad;
+  memory.rom = &cartridge;
+  memory.interrupt = &interrupt;
 
   if (!Load_ROM(&cartridge, argv[1]))
   {
@@ -44,7 +59,12 @@
 
   while (true)
   {
-    Step_CPU(&cpu);
+    Step_CPU(&cpu); // cycles += 4
+    uint32_t c = cpu.cycles;
+    cpu.cycles = 0;
+    Update_timer(&timer, c, &interrupt.flags); // check arg type
+    Update_PPU(&ppu, c, &interrupt);
+    Update_serial(&serial, c, &interrupt);
   }
 
   return 0;
