@@ -553,9 +553,9 @@ void Step_CPU(CPU *cpu)
       break;
     }
     
-    case 0x011: // LD (DE), u16
+    case 0x11: // LD DE, u16
     {
-      Write_memory(cpu->memory, 1, fetch_word(cpu));
+      write_r16(cpu, 1, fetch_word(cpu));
       break;
     }
 
