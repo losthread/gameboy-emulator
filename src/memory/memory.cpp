@@ -40,8 +40,8 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
 
   /**
    * WRAM and echo RAM
-   * since WRAM is jormanormal 8Kb memory and echo RAM is just its mirror
-   * and its not a part of any other hardware component either so no separate module for it (also OAM)
+   * since WRAM is just normal 8Kb memory and echo RAM is just its mirror
+   * and its not a part of any other hardware component either so no separate module for it (same for OAM)
    */
   // WRAM
   if (address <= 0xDFFF)
