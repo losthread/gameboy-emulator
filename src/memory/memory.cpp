@@ -58,8 +58,30 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
   if (address <= 0xFEFF)
     return 0xFF;
 
-  // I/O registers, HRAM and IE
-  return memory->data[address];
+  // I/O registers
+  if (address <= 0xFF7F)
+  {
+    if (address <= 0xFF00)  
+      return Read_joypad(memory->joypad);
+    if (address <= 0xFF02)  
+      return Read_serial(memory->serial, address);
+    if (address <= 0xFF07)
+      return Read_timer(memory->timer, address);
+    if (address == 0xFF0F) 
+      return Read_interrupt(memory->interrupt, address);
+    if (address >= 0xFF40 && address <= 0xFF4B)
+      return Read_PPU(memory->ppu, address);
+
+    // APU goes here
+    return 0xFF;
+  }
+
+  // HRAM
+  if (address <= 0xFFFE)
+    return memory->data[address];
+
+  // IE
+  return Read_interrupt(memory->interrupt, address);
 }
 
 // write a byte to memory
@@ -112,5 +134,43 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
     return;
 
   // I/O registers, HRAM and IE
-  memory->data[address] = value;
+  if (address <= 0xFF7F)
+  {
+    if (address <= 0xFF00)  
+    {
+      Write_joypad(memory->joypad, value);
+      return;
+    }
+    if (address <= 0xFF02)  
+    {
+      Write_serial(memory->serial, address, value);
+      return;
+    }
+    if (address <= 0xFF07)
+    {
+      Write_timer(memory->timer, address, value);
+      return;
+    }
+    if (address == 0xFF0F) 
+    {
+      Write_interrupt(memory->interrupt, address, value);
+      return;
+    }
+    if (address >= 0xFF40 && address <= 0xFF4B)
+    {
+      Write_PPU(memory->ppu, address, value, memory->interrupt);
+      return;
+    }
+    // APU goes here
+  }
+
+  // HRAM
+  if (address <= 0xFFFE)
+  {
+    memory->data[address] = value;
+    return;
+  }
+
+  // IE
+  Write_interrupt(memory->interrupt, address, value);
 }
