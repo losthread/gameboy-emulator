@@ -70,6 +70,12 @@
     Update_timer(&timer, c, &interrupt.flags); // check arg type
     Update_PPU(&ppu, c, &interrupt);
     Update_serial(&serial, c, &interrupt);
+
+    static bool was_active = false;
+    bool active = serial.control & 0x80;
+    if (was_active && !active && serial.data != 0)
+      std::cout << static_cast<char>(serial.data) << std::flush;
+    was_active = active;
   }
 
   return 0;

@@ -1649,7 +1649,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xB7: // OR A
     {
-      alu_operation(cpu, 6, read_r8(cpu, 6));
+      alu_operation(cpu, 6, read_r8(cpu, 7));
       break;
     }
 
