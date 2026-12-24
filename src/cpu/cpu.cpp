@@ -351,7 +351,7 @@ static void alu_operation(CPU *cpu, uint8_t operation, uint8_t value)
 // Decimal adjust accumulator: decimal adjusts A after BCD add/sub using N, H, C flags and updates Z, H, C.
 static void DAA(CPU *cpu)
 {
-  uint8_t a = cpu->a;
+  uint16_t a = cpu->a;
   bool n = get_flag(cpu, FLAG_N);
   bool h = get_flag(cpu, FLAG_H);
   bool c = get_flag(cpu, FLAG_C);
@@ -375,7 +375,7 @@ static void DAA(CPU *cpu)
   }
 
   cpu->a = a;
-  set_flag(cpu, FLAG_Z, a == 0);
+  set_flag(cpu, FLAG_Z, cpu->a == 0);
   set_flag(cpu, FLAG_H, false);
   set_flag(cpu, FLAG_C, c);
 }
