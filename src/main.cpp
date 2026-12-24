@@ -15,6 +15,7 @@
  */
 
  #include <iostream>
+ #include <string>
 
  #include "cpu.hpp"
  #include "memory.hpp"
@@ -72,10 +73,18 @@
     Update_serial(&serial, c, &interrupt);
 
     static bool was_active = false;
+    static std::string output;
     bool active = serial.control & 0x80;
     if (was_active && !active && serial.data != 0)
-      std::cout << static_cast<char>(serial.data) << std::flush;
+    {
+      char ch = static_cast<char>(serial.data);
+      std::cout << ch << std::flush;
+      output += ch;
+    }
     was_active = active;
+
+    if (output.find("Passed") != std::string::npos || output.find("Failed") != std::string::npos)
+      break;
   }
 
   return 0;
