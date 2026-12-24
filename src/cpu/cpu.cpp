@@ -300,6 +300,9 @@ void Handle_interrupt(CPU *cpu)
   if (!Has_pending_interrupt(cpu->interrupt))
     return;
 
+  if (cpu->halted)
+    cpu->halted = false;
+
   if (!cpu->ime)
     return;
 
