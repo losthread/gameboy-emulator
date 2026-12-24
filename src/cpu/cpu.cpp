@@ -13,6 +13,33 @@
 #include "cpu.hpp"
 
 /**
+ * CPU clock cycles per opcode
+ * for opcodes that that variable clocks like 8/12 based on their execution
+ * we defined the base clocks like 8, and add extra depending upon the execution
+ * in the Step_CPU() function
+ * 0 for illegal instructions
+ */
+static const uint8_t OPCODE_CLOCK_CYCLES[256] = {
+//0 1 2 3 4 5 6 7 8 9 A B C D E F
+  4, 12, 8, 8, 4, 4, 8, 4, 20, 8, 8, 8, 4, 4, 8, 4,
+  4, 12, 8, 8, 4, 4, 8, 4, 12, 8, 8, 8, 4, 4, 8, 4,
+  8, 12, 8, 8, 4, 4, 8, 4, 8, 8, 8, 8, 4, 4, 8, 4,
+  8, 12, 8, 8, 12, 12, 12, 4, 8, 8, 8, 8, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  8, 8, 8, 8, 8, 8, 4, 8, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  4, 4, 4, 4, 4, 4, 8, 4, 4, 4, 4, 4, 4, 4, 8, 4,
+  8, 12, 12, 16, 12, 16, 8, 16, 8, 16, 12, 0, 12, 24, 8, 16,
+  8, 12, 12, 0, 12, 16, 8, 16, 8, 16, 12, 0, 12, 0, 8, 16,
+  12, 12, 8, 0, 0, 16, 8, 16, 16, 4, 16, 0, 0, 0, 8, 16,
+  12, 12, 8, 4, 0, 16, 8, 16, 12, 8, 16, 4, 0, 0, 8, 16
+};
+
+/**
  * CPU Flags and helpers
  */
 static constexpr uint8_t FLAG_Z = 0x80;
@@ -285,7 +312,7 @@ void Handle_interrupt(CPU *cpu)
     return;
 
   push(cpu, cpu->pc);
-  Clear_interrupt(cpu->interrupt, vector);
+  Clear_interrupt(cpu->interrupt, (vector - 0x40) / 8);
 
   cpu->pc = vector;
   cpu->cycles += 20;
@@ -331,26 +358,26 @@ static void DAA(CPU *cpu)
 
   if (!n)
   {
-    if (h || (a & 0xF) > 9) 
+    if (h || (a & 0xF) > 9)
       a += 0x06;
-    if (c || a > 0x9F) 
+    if (c || a > 0x9F)
     {
       a += 0x60;
       c = true;
     }
-    else
-    {
-      if (h)
-        a = (a - 0x06) & 0xFF;
-      if (c)
-        a -= 0x60;
-    }
-
-    cpu->a = a;
-    set_flag(cpu, FLAG_Z, a = 0);    
-    set_flag(cpu, FLAG_H, false);    
-    set_flag(cpu, FLAG_C, c);    
   }
+  else
+  {
+    if (h)
+      a -= 0x06;
+    if (c)
+      a -= 0x60;
+  }
+
+  cpu->a = a;
+  set_flag(cpu, FLAG_Z, a == 0);
+  set_flag(cpu, FLAG_H, false);
+  set_flag(cpu, FLAG_C, c);
 }
 
 // adds signed offset to SP, sets Z=0, N=0, H/C from lower nibble/byte carry
@@ -661,7 +688,10 @@ void Step_CPU(CPU *cpu)
     {
       int8_t offset = static_cast<int8_t>(fetch_byte(cpu));
       if (check_condition(cpu, 0))
+      {
         cpu->pc += offset;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -677,7 +707,7 @@ void Step_CPU(CPU *cpu)
       Write_memory(cpu->memory, hl, cpu->a);
       hl++;
       cpu->h = hl >> 8;
-      cpu->l = hl & 0xFF00;
+      cpu->l = hl & 0xFF;
       break;
     }
 
@@ -716,7 +746,10 @@ void Step_CPU(CPU *cpu)
     {
       int8_t offset = static_cast<int8_t>(fetch_byte(cpu));
       if (check_condition(cpu, 1))
+      {
         cpu->pc += offset;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -774,7 +807,10 @@ void Step_CPU(CPU *cpu)
     {
       int8_t offset = static_cast<int8_t>(fetch_byte(cpu));
       if (check_condition(cpu, 2))
+      {
         cpu->pc += offset;
+        cpu->cycles += 4;
+      }
       break;
     }  
 
@@ -802,13 +838,13 @@ void Step_CPU(CPU *cpu)
 
     case 0x34: // INC (HL)
     {
-      write_r8(cpu, 6, inc8(cpu, 6));
+      write_r8(cpu, 6, inc8(cpu, read_r8(cpu, 6)));
       break;
     }
 
     case 0x35: // DEC (HL)
     {
-      write_r8(cpu, 6, dec8(cpu, 6));
+      write_r8(cpu, 6, dec8(cpu, read_r8(cpu, 6)));
       break;
     }
 
@@ -832,7 +868,10 @@ void Step_CPU(CPU *cpu)
     {
       int8_t offset = static_cast<int8_t>(fetch_byte(cpu));
       if (check_condition(cpu, 3))
+      {
         cpu->pc += offset;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -881,7 +920,7 @@ void Step_CPU(CPU *cpu)
     {
       set_flag(cpu, FLAG_N, false);
       set_flag(cpu, FLAG_H, false);
-      set_flag(cpu, FLAG_H, !get_flag(cpu, FLAG_C));
+      set_flag(cpu, FLAG_C, !get_flag(cpu, FLAG_C));
       break;
     }
 
@@ -1221,6 +1260,7 @@ void Step_CPU(CPU *cpu)
     case 0x76: // HALT
     {
       cpu->halted = true;
+      break;
     }
 
     case 0x77: // LD (HL), A
@@ -1513,7 +1553,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xA7: // AND A
     {
-      alu_operation(cpu, 4, read_r8(cpu, 6));
+      alu_operation(cpu, 4, read_r8(cpu, 7));
       break;
     }
 
@@ -1561,7 +1601,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xAF: // XOR A
     {
-      alu_operation(cpu, 5, read_r8(cpu, 6));
+      alu_operation(cpu, 5, read_r8(cpu, 7));
       break;
     }
 
@@ -1615,49 +1655,49 @@ void Step_CPU(CPU *cpu)
 
     case 0xB8: // CP B
     {
-      alu_operation(cpu, 6, read_r8(cpu, 0));
+      alu_operation(cpu, 7, read_r8(cpu, 0));
       break;
     }
 
     case 0xB9: // CP C
     {
-      alu_operation(cpu, 6, read_r8(cpu, 1));
+      alu_operation(cpu, 7, read_r8(cpu, 1));
       break;
     }
 
     case 0xBA: // CP D
     {
-      alu_operation(cpu, 6, read_r8(cpu, 2));
+      alu_operation(cpu, 7, read_r8(cpu, 2));
       break;
     }
 
     case 0xBB: // CP E
     {
-      alu_operation(cpu, 6, read_r8(cpu, 3));
+      alu_operation(cpu, 7, read_r8(cpu, 3));
       break;
     }
 
     case 0xBC: // CP H
     {
-      alu_operation(cpu, 6, read_r8(cpu, 4));
+      alu_operation(cpu, 7, read_r8(cpu, 4));
       break;
     }
 
     case 0xBD: // CP L
     {
-      alu_operation(cpu, 6, read_r8(cpu, 5));
+      alu_operation(cpu, 7, read_r8(cpu, 5));
       break;
     }
 
     case 0xBE: // CP (HL)
     {
-      alu_operation(cpu, 6, read_r8(cpu, 6));
+      alu_operation(cpu, 7, read_r8(cpu, 6));
       break;
     }
 
     case 0xBF: // CP A
     {
-      alu_operation(cpu, 6, read_r8(cpu, 6));
+      alu_operation(cpu, 7, read_r8(cpu, 7));
       break;
     }
 
@@ -1665,7 +1705,10 @@ void Step_CPU(CPU *cpu)
     case 0xC0: // RET NZ
     {
       if (check_condition(cpu, 0))
+      {
         cpu->pc = pop(cpu);
+        cpu->cycles += 12;
+      }
       break;
     }
 
@@ -1681,7 +1724,10 @@ void Step_CPU(CPU *cpu)
     {
       uint16_t address = fetch_word(cpu);
       if (check_condition(cpu, 0))
+      {
         cpu->pc = address;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -1700,6 +1746,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
+        cpu->cycles += 12;
       }
       break;
     }
@@ -1729,7 +1776,10 @@ void Step_CPU(CPU *cpu)
     case 0xC8: // RET Z
     {
       if (check_condition(cpu, 1))
+      {
         cpu->pc = pop(cpu);
+        cpu->cycles += 12;
+      }
       break;
     }
 
@@ -1745,14 +1795,19 @@ void Step_CPU(CPU *cpu)
     {
       uint16_t address = fetch_word(cpu);
       if (check_condition(cpu, 1))
+      {
         cpu->pc = address;
+        cpu->cycles += 4;
+      }
       break;
     }
 
     // the remaining 256 prefix CB opcodes
     case 0xCB: // PREFIX CB
     {
-      cb_prefix_operation(cpu, fetch_byte(cpu));
+      uint8_t operation = fetch_byte(cpu);
+      cb_prefix_operation(cpu, operation);
+      cpu->cycles += ((operation & 7) == 6) ? ((operation >> 6) == 1 ? 12 : 16) : 8;
       break;
     }
 
@@ -1764,6 +1819,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
+        cpu->cycles += 12;
       }
       break;
     }
@@ -1795,7 +1851,10 @@ void Step_CPU(CPU *cpu)
     case 0xD0: // RET NC
     {
       if (check_condition(cpu, 2))
+      {
         cpu->pc = pop(cpu);
+        cpu->cycles += 12;
+      }
       break;
     }
 
@@ -1811,7 +1870,10 @@ void Step_CPU(CPU *cpu)
     {
       uint16_t address = fetch_word(cpu);
       if (check_condition(cpu, 2))
+      {
         cpu->pc = address;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -1828,6 +1890,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
+        cpu->cycles += 12;
       }
       break;
     }
@@ -1857,7 +1920,10 @@ void Step_CPU(CPU *cpu)
     case 0xD8: // RET C
     {
       if(check_condition(cpu, 3))
+      {
         cpu->pc = pop(cpu);
+        cpu->cycles += 12;
+      }
       break;
     }
 
@@ -1874,7 +1940,10 @@ void Step_CPU(CPU *cpu)
     {
       uint16_t address = fetch_word(cpu);
       if (check_condition(cpu, 3))
+      {
         cpu->pc = address;
+        cpu->cycles += 4;
+      }
       break;
     }
 
@@ -1887,8 +1956,12 @@ void Step_CPU(CPU *cpu)
     case 0xDC: // CALL C, u16
     {
       uint16_t address = fetch_word(cpu);
-      if (check_condition(cpu, 1))
+      if (check_condition(cpu, 3))
+      {  
+        push(cpu, cpu->pc);
         cpu->pc = address;
+        cpu->cycles += 12;
+      }
       break;
     }
 
@@ -2118,6 +2191,8 @@ void Step_CPU(CPU *cpu)
       break;
     }
   }
+
+  cpu->cycles += OPCODE_CLOCK_CYCLES[opcode];
 
   if (cpu->ime_delay > 0)
   {
