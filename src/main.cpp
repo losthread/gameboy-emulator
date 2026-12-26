@@ -39,8 +39,6 @@
   CPU cpu = {};
 
   Initialize_PPU(&ppu);
-  Initialize_memory(&memory);
-  Initialize_MBC(&cartridge);
   Initialize_timer(&timer);
   Initialize_serial(&serial);
   Initialize_joypad(&joypad);
@@ -60,6 +58,7 @@
     return 1;
   }
 
+  Initialize_MBC(&cartridge);
   Initialize_memory(&memory);
   Initialize_CPU(&cpu, &memory, &interrupt);
 

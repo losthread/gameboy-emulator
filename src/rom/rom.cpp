@@ -212,7 +212,7 @@ uint8_t Read_cartridge_RAM(ROM* rom, uint16_t address)
   if (rom->mbc_type == 1 && rom->banking_mode == 1)
     bank = rom->ram_bank;
 
-  uint32_t offset = (bank * 0x2000) + (address = 0xA000);
+  uint32_t offset = (bank * 0x2000) + (address - 0xA000);
 
   if (offset >= rom->ram.size())
     return 0xFF;
