@@ -1262,7 +1262,10 @@ void Step_CPU(CPU *cpu)
     }
     case 0x76: // HALT
     {
-      cpu->halted = true;
+      if (!cpu->ime && Has_pending_interrupt(cpu->interrupt)) 
+        cpu->halt_bug = true;
+      else
+        cpu->halted = true;
       break;
     }
 
