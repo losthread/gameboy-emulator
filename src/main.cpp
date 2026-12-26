@@ -64,12 +64,7 @@
 
   while (true)
   {
-    Step_CPU(&cpu); // cycles += 4
-    uint32_t c = cpu.cycles;
-    cpu.cycles = 0;
-    Update_timer(&timer, c, &interrupt.flags); // check arg type
-    Update_PPU(&ppu, c, &interrupt);
-    Update_serial(&serial, c, &interrupt);
+    Step_CPU(&cpu); // advances timer/PPU/serial via Tick_memory
 
     static bool was_active = false;
     static std::string output;

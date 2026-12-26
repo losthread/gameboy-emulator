@@ -35,7 +35,8 @@ struct CPU
   uint8_t ime_delay;
 
   // clock cycles
-  uint32_t cycles;
+  uint32_t cycles; // base cycles for variable speed opcodes
+  uint32_t extra_cycles; // added onto base when conditions are met
 
   Memory *memory;
   Interrupt *interrupt;

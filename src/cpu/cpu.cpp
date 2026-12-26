@@ -89,20 +89,50 @@ void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
   cpu->interrupt = interrupt; // interrupt controller
 }
 
+// tick peripherals and record elapsed cycles
+static void tick_cpu(CPU *cpu, uint32_t cycles)
+{
+  Tick_memory(cpu->memory, cycles);
+  cpu->cycles += cycles;
+}
+
+// place read timing, data consumes one M-cycle after read
+static uint8_t bus_read(CPU *cpu, uint16_t address)
+{
+  uint8_t value = Read_memory(cpu->memory, address);
+  tick_cpu(cpu, 4);
+  return value;
+}
+
+// fix write timing, data consumes one M-cycle after write
+static void bus_write(CPU *cpu, uint16_t address, uint8_t value)
+{
+  Write_memory(cpu->memory, address, value);
+  tick_cpu(cpu, 4);
+}
+
 
 /**
  * Memory helpers
  */
-// fetch a data byte from cpu
-static uint8_t fetch_byte(CPU *cpu)
+// fetch an opcode without advancing timer yet, remaining cycles tick at end
+static uint8_t fetch_opcode(CPU *cpu)
 {
   uint8_t value = Read_memory(cpu->memory, cpu->pc);
 
   if (cpu->halt_bug)
-    cpu->halt_bug = false;
+    cpu->halt_bug = false; // halt bug: do not advance PC on next fetch
   else
     cpu->pc++;
 
+  return value;
+}
+
+// fetch a data byte from cpu
+static uint8_t fetch_byte(CPU *cpu)
+{
+  uint8_t value = fetch_opcode(cpu);
+  tick_cpu(cpu, 4);
   return value;
 }
 
@@ -136,7 +166,7 @@ static uint8_t read_r8(CPU* cpu, uint8_t reg)
     case 3: return cpu->e;
     case 4: return cpu->h;
     case 5: return cpu->l;
-    case 6: return Read_memory(cpu->memory, (static_cast<uint16_t>(cpu->h) << 8) | cpu->l);
+    case 6: return bus_read(cpu, (static_cast<uint16_t>(cpu->h) << 8) | cpu->l);
     case 7: return cpu->a;
     default: return 0xFF;
   }
@@ -153,7 +183,7 @@ static void write_r8(CPU* cpu, uint8_t reg, uint8_t value)
     case 3: cpu->e = value; break;
     case 4: cpu->h = value; break;
     case 5: cpu->l = value; break;
-    case 6: Write_memory(cpu->memory, (static_cast<uint16_t>(cpu->h) << 8) | cpu->l, value); break;
+    case 6: bus_write(cpu, (static_cast<uint16_t>(cpu->h) << 8) | cpu->l, value); break;
     case 7: cpu->a = value; break;
   }
 }
@@ -318,7 +348,8 @@ void Handle_interrupt(CPU *cpu)
   Clear_interrupt(cpu->interrupt, (vector - 0x40) / 8);
 
   cpu->pc = vector;
-  cpu->cycles += 20;
+  tick_cpu(cpu, 20);
+  cpu->extra_cycles += 20;
 }
 
 
@@ -451,16 +482,18 @@ void Step_CPU(CPU *cpu)
    * run a memory cycle
    * update ime and handle interrupts
    */
+  cpu->cycles = 0;
+  cpu->extra_cycles = 0;
+
   Handle_interrupt(cpu);
-  
+
   if (cpu->halted || cpu->stopped)
   {
-    cpu->cycles += 4;
+    tick_cpu(cpu, 4);
     return;
   }
 
-
-  uint8_t opcode = fetch_byte(cpu);
+  uint8_t opcode = fetch_opcode(cpu);
 
   switch (opcode)
   {
@@ -477,7 +510,7 @@ void Step_CPU(CPU *cpu)
   
     case 0x02: // LD (BC), A
     {
-      Write_memory(cpu->memory, (cpu->b << 8) | cpu->c, cpu->a);
+      bus_write(cpu, (cpu->b << 8) | cpu->c, cpu->a);
       break; 
     }
 
@@ -520,8 +553,8 @@ void Step_CPU(CPU *cpu)
     case 0x08: // LD (u16), SP
     {
       uint16_t address = fetch_word(cpu);
-      Write_memory(cpu->memory, address, cpu->sp & 0xFF);
-      Write_memory(cpu->memory, address + 1, cpu->sp >> 8);
+      bus_write(cpu, address, cpu->sp & 0xFF);
+      bus_write(cpu, address + 1, cpu->sp >> 8);
       break;
     }
 
@@ -533,7 +566,7 @@ void Step_CPU(CPU *cpu)
 
     case 0x0A: // LD A, (BC)
     {
-      cpu->a = Read_memory(cpu->memory, (cpu->b << 8) | cpu->c);
+      cpu->a = bus_read(cpu, (cpu->b << 8) | cpu->c);
       break;
     }
 
@@ -591,7 +624,7 @@ void Step_CPU(CPU *cpu)
 
     case 0x12: // LD (DE), A
     {
-      Write_memory(cpu->memory, (cpu->d << 8) | cpu->e, cpu->a);
+      bus_write(cpu, (cpu->d << 8) | cpu->e, cpu->a);
       break;
     }
 
@@ -646,7 +679,7 @@ void Step_CPU(CPU *cpu)
 
     case 0x1A: // LD A, (DE)
     {
-      cpu->a = Read_memory(cpu->memory, (cpu->d << 8) | cpu->e);
+      cpu->a = bus_read(cpu, (cpu->d << 8) | cpu->e);
       break;
     }
 
@@ -693,7 +726,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 0))
       {
         cpu->pc += offset;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -707,7 +740,7 @@ void Step_CPU(CPU *cpu)
     case 0x22: // LD (HL+), A
     {
       uint16_t hl = (static_cast<uint16_t>(cpu->h) << 8) | cpu->l;
-      Write_memory(cpu->memory, hl, cpu->a);
+      bus_write(cpu, hl, cpu->a);
       hl++;
       cpu->h = hl >> 8;
       cpu->l = hl & 0xFF;
@@ -751,7 +784,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 1))
       {
         cpu->pc += offset;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -765,7 +798,7 @@ void Step_CPU(CPU *cpu)
     case 0x2A: // LD A, (HL+)
     {
       uint16_t hl = (static_cast<uint16_t>(cpu->h) << 8) | cpu->l;
-      cpu->a = Read_memory(cpu->memory, hl);
+      cpu->a = bus_read(cpu, hl);
       hl++;
       cpu->h = hl >> 8;
       cpu->l = hl & 0xFF;
@@ -812,7 +845,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 2))
       {
         cpu->pc += offset;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }  
@@ -826,7 +859,7 @@ void Step_CPU(CPU *cpu)
     case 0x32: // LD (HL-), A
     {
       uint16_t hl = (static_cast<uint16_t>(cpu->h) << 8) | cpu->l;
-      Write_memory(cpu->memory, hl, cpu->a);
+      bus_write(cpu, hl, cpu->a);
       hl--;
       cpu->h = hl >> 8;
       cpu->l = hl & 0xFF;
@@ -873,7 +906,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 3))
       {
         cpu->pc += offset;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -887,7 +920,7 @@ void Step_CPU(CPU *cpu)
     case 0x3A: // LD A, (HL-)
     {
       uint16_t hl = (static_cast<uint16_t>(cpu->h) << 8) | cpu->l;
-      cpu->a = Read_memory(cpu->memory, hl);
+      cpu->a = bus_read(cpu, hl);
       hl--;
       cpu->h = hl >> 8;
       cpu->l = hl & 0xFF;
@@ -1713,7 +1746,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 0))
       {
         cpu->pc = pop(cpu);
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1732,7 +1765,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 0))
       {
         cpu->pc = address;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -1752,7 +1785,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1784,7 +1817,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 1))
       {
         cpu->pc = pop(cpu);
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1803,7 +1836,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 1))
       {
         cpu->pc = address;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -1813,7 +1846,7 @@ void Step_CPU(CPU *cpu)
     {
       uint8_t operation = fetch_byte(cpu);
       cb_prefix_operation(cpu, operation);
-      cpu->cycles += ((operation & 7) == 6) ? ((operation >> 6) == 1 ? 12 : 16) : 8;
+      cpu->extra_cycles += ((operation & 7) == 6) ? ((operation >> 6) == 1 ? 12 : 16) : 8;
       break;
     }
 
@@ -1825,7 +1858,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1859,7 +1892,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 2))
       {
         cpu->pc = pop(cpu);
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1878,7 +1911,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 2))
       {
         cpu->pc = address;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -1896,7 +1929,7 @@ void Step_CPU(CPU *cpu)
       {
         push(cpu, cpu->pc);
         cpu->pc = address;
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1928,7 +1961,7 @@ void Step_CPU(CPU *cpu)
       if(check_condition(cpu, 3))
       {
         cpu->pc = pop(cpu);
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1948,7 +1981,7 @@ void Step_CPU(CPU *cpu)
       if (check_condition(cpu, 3))
       {
         cpu->pc = address;
-        cpu->cycles += 4;
+        cpu->extra_cycles += 4;
       }
       break;
     }
@@ -1966,7 +1999,7 @@ void Step_CPU(CPU *cpu)
       {  
         push(cpu, cpu->pc);
         cpu->pc = address;
-        cpu->cycles += 12;
+        cpu->extra_cycles += 12;
       }
       break;
     }
@@ -1993,7 +2026,7 @@ void Step_CPU(CPU *cpu)
     // writes value of register A to address 0xFF00 + u8
     case 0xE0: // LDH (u8), A
     {
-      Write_memory(cpu->memory, 0xFF00 | fetch_byte(cpu), cpu->a);
+      bus_write(cpu, 0xFF00 | fetch_byte(cpu), cpu->a);
       break;
     }
 
@@ -2007,7 +2040,7 @@ void Step_CPU(CPU *cpu)
     // writes value in register A to address 0xFF00 + C
     case 0xE2: // LD (C), A
     {
-      Write_memory(cpu->memory, 0xFF00 | cpu->c, cpu->a);
+      bus_write(cpu, 0xFF00 | cpu->c, cpu->a);
       break;
     }
 
@@ -2059,7 +2092,7 @@ void Step_CPU(CPU *cpu)
     // writes the vlaue in register A to 16 bit memory address u16
     case 0xEA: // LD (u16), A
     {
-      Write_memory(cpu->memory, fetch_word(cpu), cpu->a);
+      bus_write(cpu, fetch_word(cpu), cpu->a);
       break;
     }
 
@@ -2094,7 +2127,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xF0: // LD A, (FF00+u8)
     {
-      cpu->a = Read_memory(cpu->memory, 0xFF00 | fetch_byte(cpu));
+      cpu->a = bus_read(cpu, 0xFF00 | fetch_byte(cpu));
       break;
     }
 
@@ -2109,7 +2142,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xF2: // LD A, (FF00 + C)
     {
-      cpu->a = Read_memory(cpu->memory, 0xFF00 | cpu->c);
+      cpu->a = bus_read(cpu, 0xFF00 | cpu->c);
       break;
     }
 
@@ -2163,7 +2196,7 @@ void Step_CPU(CPU *cpu)
 
     case 0xFA: // LD A, (u16)
     {
-      cpu->a = Read_memory(cpu->memory, fetch_word(cpu));
+      cpu->a = bus_read(cpu, fetch_word(cpu));
       break;
     }
 
@@ -2198,7 +2231,9 @@ void Step_CPU(CPU *cpu)
     }
   }
 
-  cpu->cycles += OPCODE_CLOCK_CYCLES[opcode];
+  uint32_t total = OPCODE_CLOCK_CYCLES[opcode] + cpu->extra_cycles;
+  if (cpu->cycles < total)
+    tick_cpu(cpu, total - cpu->cycles);
 
   if (cpu->ime_delay > 0)
   {

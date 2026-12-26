@@ -23,6 +23,7 @@ void Initialize_memory(Memory *memory)
   std::memset(memory->data, 0, sizeof(memory->data));
 }
 
+
 // read a byte from memory
 uint8_t Read_memory(Memory *memory, uint16_t address)
 {
@@ -83,6 +84,7 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
   // IE
   return Read_interrupt(memory->interrupt, address);
 }
+
 
 // write a byte to memory
 void Write_memory(Memory *memory, uint16_t address, uint8_t value)
@@ -173,4 +175,13 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
 
   // IE
   Write_interrupt(memory->interrupt, address, value);
+}
+
+
+// advance timer, PPU and serial for elapsed T-cycles
+void Tick_memory(Memory *memory, uint32_t cycles)
+{
+  Update_timer(memory->timer, cycles, &memory->interrupt->flags);
+  Update_PPU(memory->ppu, cycles, memory->interrupt);
+  Update_serial(memory->serial, cycles, memory->interrupt);
 }

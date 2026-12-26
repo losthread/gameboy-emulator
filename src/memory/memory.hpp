@@ -35,4 +35,7 @@ uint8_t Read_memory(Memory *memory, uint16_t address);
 // write to memory
 void Write_memory(Memory *memory, uint16_t address, uint8_t value);
 
+// advance timer, PPU and serial for elapsed T-cycles
+void Tick_memory(Memory *memory, uint32_t cycles);
+
 #endif
