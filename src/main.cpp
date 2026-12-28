@@ -31,13 +31,14 @@ int main(int argc, char* argv[])
     return 1;
   }
 
-  SDL_Init(SDL_INIT_VIDEO);
-  SDL_Init(SDL_INIT_AUDIO);
+  if (!SDL_Init(SDL_INIT_VIDEO))
+  {
+    std::cerr << "SDL_Init Error: " << SDL_GetError() << "\n";
+    return 1;
+  }
 
   // upscaled by 4x
   SDL_Window *window = SDL_CreateWindow("Game Boy", 160 * 4, 144 * 4, 0);
-  SDL_Renderer *renderer = SDL_CreateRenderer(window, NULL);
-
   if (window == nullptr)
   {
     std::cerr << "SDL_CreateWindow Error: " << SDL_GetError() << "\n";
@@ -45,6 +46,7 @@ int main(int argc, char* argv[])
     return 1;
   }
 
+  SDL_Renderer *renderer = SDL_CreateRenderer(window, NULL);
   if (renderer == nullptr)
   {
     std::cerr << "SDL_CreateRenderer Error: " << SDL_GetError() << "\n";
@@ -53,13 +55,22 @@ int main(int argc, char* argv[])
     return 1;
   }
 
-  // streaming texture for 160x144 PPU
+  // streaming texture for PPU
   SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 160, 144);
+
+  if (texture == nullptr)
+  {
+    std::cerr << "SDL_CreateTexture Error: " << SDL_GetError() << "\n";
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 1;
+  }
 
   // green colors
   static const uint32_t PALETTE[4] = {0xFFE0F8D0, 0xFF88C070, 0xFF346856, 0xFF081820};
   uint32_t pixels[160 * 144];
-  uint64_t next_frame = SDL_GetTicks();
+  double next_frame = SDL_GetTicks();
 
   PPU ppu = {};
   Memory memory = {};
@@ -84,7 +95,7 @@ int main(int argc, char* argv[])
   memory.rom = &cartridge;
   memory.interrupt = &interrupt;
 
-  if (!Load_ROM(&cartridge, argv[1]))
+  if (!Load_ROM(&cartridge, argv[1]) || !Parse_ROM_header(&cartridge))
   {
     std::cerr << "Failed to load ROM\n";
     return 1;
@@ -127,7 +138,45 @@ int main(int argc, char* argv[])
 
     if (!running)
       break;
+
+    // map 2 bit PPU color index to green palette
+    for (uint8_t y = 0; y < 144; y++)
+    {
+      for (uint8_t x = 0; x < 160; x++)
+      {
+        pixels[y * 160 + x] = PALETTE[ppu.framebuffer[y][x] & 3];
+      }
+    }
+
+    SDL_UpdateTexture(texture, nullptr, pixels, 160 * 4);
+    SDL_RenderClear(renderer);
+    SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+    SDL_RenderPresent(renderer);
+
+    // event names
+    SDL_Event event;
+    while (SDL_PollEvent(&event))
+    {
+      if (event.type == SDL_EVENT_QUIT)
+        running = false;
+      else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)
+        running = false;
+    }
+
+    // pace to 59.73Hz (around 70k T cyles/frame)
+    next_frame += 1000.0 / 59.73;
+    uint64_t now = SDL_GetTicks();
+    if (now > next_frame + 100)
+      next_frame = now;
+    else if (next_frame > now)
+      SDL_Delay(static_cast<uint32_t>(next_frame - now));
   }
+
+  // clear memory
+  SDL_DestroyTexture(texture);
+  SDL_DestroyRenderer(renderer);
+  SDL_DestroyWindow(window);
+  SDL_Quit();
 
   return 0;
 }
