@@ -9,6 +9,7 @@ project(
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_executable(
   gameboy
@@ -34,3 +35,7 @@ target_include_directories(gameboy PRIVATE
   src/serial
   src/timer
 )
+
+# SDL3 config target
+find_package(SDL3 REQUIRED CONFIG)
+target_link_libraries(gameboy PRIVATE SDL3::SDL3)
