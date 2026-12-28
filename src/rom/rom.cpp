@@ -121,6 +121,15 @@ void Initialize_MBC(ROM* rom)
       rom->mbc_type = 1;
       break;
 
+    // MBC 3
+    case 0x0F:
+    case 0x10:
+    case 0x11:
+    case 0x12:
+    case 0x13:
+      rom->mbc_type = 3;
+      break;
+
     default:
       rom->mbc_type = 0xFF;
       break;
@@ -172,7 +181,7 @@ uint8_t Read_ROM(ROM* rom, uint16_t address)
 // handle memory bank register writes
 void Write_MBC(ROM* rom, uint16_t address, uint8_t value)
 {
-  if (rom->mbc_type != 1)
+  if (rom->mbc_type != 1 && rom->mbc_type != 3)
     return;
 
   // enable RAM if lower nibble is 0x0A
@@ -182,7 +191,7 @@ void Write_MBC(ROM* rom, uint16_t address, uint8_t value)
   // lower ROM bank bits
   else if (address < 0x4000)
   {
-    rom->rom_bank = value & 0x1F;
+    rom->rom_bank = value & (rom->mbc_type == 3 ? 0x7F : 0x1F);
 
     if (rom->rom_bank == 0)
       rom->rom_bank = 1;
@@ -190,10 +199,10 @@ void Write_MBC(ROM* rom, uint16_t address, uint8_t value)
 
   // upper ROM bank bits (RAM bank)
   else if (address < 0x6000)
-    rom->ram_bank = value & 0x03;
+    rom->ram_bank = (rom->mbc_type == 3) ? (value <= 0x03 ? value : 0) : (value & 0x03);
 
   // banking mode
-  else if (address < 0x8000)
+  else if (address < 0x8000 && rom->mbc_type == 1)
     rom->banking_mode = value & 0x01;
 }
 
