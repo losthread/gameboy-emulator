@@ -38,6 +38,18 @@ target_include_directories(gameboy PRIVATE
   src/timer
 )
 
-# SDL3 config target
-find_package(SDL3 REQUIRED CONFIG)
-target_link_libraries(gameboy PRIVATE SDL3::SDL3)
+# SDL3 config target and fetch it if not installed
+find_package(SDL3 CONFIG QUIET)
+if(NOT TARGET SDL3::SDL3)
+  include(FetchContent)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.2.20
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(SDL3)
+endif()
+target_link_libraries(gameboy PRIVATE SDL3::SDL3-static)
