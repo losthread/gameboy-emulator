@@ -14,6 +14,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_executable(
   gameboy
   src/main.cpp
+  src/apu/apu.cpp
   src/cpu/cpu.cpp
   src/interrupt/interrupt.cpp
   src/joypad/joypad.cpp
@@ -26,6 +27,7 @@ add_executable(
 
 target_include_directories(gameboy PRIVATE
   src
+  src/apu
   src/cpu
   src/interrupt
   src/joypad

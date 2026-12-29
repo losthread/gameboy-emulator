@@ -70,10 +70,11 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
       return Read_timer(memory->timer, address);
     if (address == 0xFF0F) 
       return Read_interrupt(memory->interrupt, address);
+    if (address >= 0xFF10 && address <= 0xFF3F)
+      return Read_APU(memory->apu, address);
     if (address >= 0xFF40 && address <= 0xFF4B)
       return Read_PPU(memory->ppu, address);
 
-    // APU goes here
     return 0xFF;
   }
 
@@ -158,12 +159,16 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
       Write_interrupt(memory->interrupt, address, value);
       return;
     }
+    if (address >= 0xFF10 && address <= 0xFF3F)
+    {
+      Write_APU(memory->apu, address, value);
+      return;
+    }
     if (address >= 0xFF40 && address <= 0xFF4B)
     {
       Write_PPU(memory->ppu, address, value, memory->interrupt);
       return;
     }
-    // APU goes here
   }
 
   // HRAM
@@ -184,4 +189,5 @@ void Tick_memory(Memory *memory, uint32_t cycles)
   Update_timer(memory->timer, cycles, &memory->interrupt->flags);
   Update_PPU(memory->ppu, cycles, memory->interrupt);
   Update_serial(memory->serial, cycles, memory->interrupt);
+  Update_APU(memory->apu, cycles);
 }

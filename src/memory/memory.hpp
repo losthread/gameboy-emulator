@@ -11,6 +11,7 @@
 #include "joypad.hpp"
 #include "serial.hpp"
 #include "ppu.hpp"
+#include "apu.hpp"
 #include "timer.hpp"
 #include <cstdint>
 
@@ -20,6 +21,7 @@ struct Memory
 
   ROM *rom;
   PPU *ppu;
+  APU *apu;
   Interrupt *interrupt;
   Joypad *joypad;
   Serial *serial;

@@ -270,3 +270,201 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
       break;
   }
 }
+
+
+// update APU for elapsed T cycles
+void Update_APU(APU *apu, uint32_t cycles)
+{
+  // 8-step duty waveforms
+  // index is position in the 1/8 period
+  static const uint8_t DUTY_TABLE[4][8] = {
+    {0, 0, 0, 0, 0, 0, 0, 1}, // 12.5%
+    {1, 0, 0, 0, 0, 0, 0, 1}, // 25%
+    {1, 0, 0, 0, 0, 1, 1, 1}, // 50%
+    {0, 1, 1, 1, 1, 1, 1, 0}, // 75%
+  };
+
+  // NR52 bit 7 is master power
+  if (!(apu->registers[0x16] & 0x80))
+    return;
+
+  // one iteration per t cycle
+  while (cycles--)
+  {
+    // 512Hz frame sequencer
+    if (++apu->fs_cycles >= 8192)
+    {
+      apu->fs_cycles = 0;
+
+      switch (apu->fs_step)
+      {
+        case 0:
+        case 2:
+        case 4:
+        case 6:
+          if (apu->ch1.length_enable && apu->ch1.length > 0 && --apu->ch1.length == 0)
+            apu->ch1.enabled = false;
+          if (apu->ch2.length_enable && apu->ch2.length > 0 && --apu->ch2.length == 0)
+            apu->ch2.enabled = false;
+          if (apu->ch3.length_enable && apu->ch3.length > 0 && --apu->ch3.length == 0)
+            apu->ch3.enabled = false;
+          if (apu->ch4.length_enable && apu->ch4.length > 0 && --apu->ch4.length == 0)
+            apu->ch4.enabled = false;
+
+          // sweep clocks NR10
+          if (apu->fs_step == 2 || apu->fs_step == 6)
+          {
+            SquareChannel *channel = &apu->ch1;
+
+            if (channel->sweep_enabled && --channel->sweep_timer == 0)
+            {
+              channel->sweep_timer = channel->sweep_period ? channel->sweep_period : 8;
+
+              if (channel->sweep_period != 0)
+              {
+                uint16_t delta = channel->sweep_shadow >> channel->sweep_shift;
+                uint16_t freq = channel->sweep_negate ? channel->sweep_shadow - delta : channel->sweep_shadow + delta;
+
+                if (freq > 2047)
+                  channel->enabled = false;
+                else if (channel->sweep_shift != 0)
+                {
+                  channel->sweep_shadow = freq;
+                  channel->freq = freq;
+
+                  // second overflow check with the new frequency
+                  uint16_t next_delta = channel->sweep_shadow >> channel->sweep_shift;
+                  uint16_t next = channel->sweep_negate ? channel->sweep_shadow - next_delta : channel->sweep_shadow + next_delta; 
+
+                  if (next > 2047)
+                    channel->enabled = false;
+                }
+              }
+            }
+          }
+          break;
+
+        case 7:
+        {
+          Envelope *envelopes[3] = {&apu->ch1.envelope, &apu->ch2.envelope, &apu->ch4.envelope};
+
+          for (Envelope *e : envelopes)
+          {
+            if (e->period == 0)
+              continue;
+
+            if (--e->timer == 0)
+            {
+              e->timer = e->period;
+
+              if (e->dir_up)
+              {
+                if (e->volume < 15)
+                  e->volume++;
+              }
+              else if (e->volume > 0)
+                e->volume--;
+            }
+          }
+          break;
+        }
+      }
+      apu->fs_step = (apu->fs_step + 1) & 7;
+    }
+
+    // channel timers
+    // square: one duty step is 1/8th of a period
+    if (apu->ch1.enabled && --apu->ch1.freq_timer == 0)
+    {
+      apu->ch1.freq_timer = (2048 - apu->ch1.freq) * 4;
+      apu->ch1.duty_pos = (apu->ch1.duty_pos + 1) & 7;
+    }
+
+    if (apu->ch2.enabled && --apu->ch2.freq_timer == 0)
+    {
+      apu->ch2.freq_timer = (2048 - apu->ch2.freq) * 4;
+      apu->ch2.duty_pos = (apu->ch2.duty_pos + 1) & 7;
+    }
+
+    // wave: 32 nibbles per period
+    if (apu->ch3.enabled && --apu->ch3.freq_timer == 0)
+    {
+      apu->ch3.freq_timer = (2048 - apu->ch3.freq) * 2;
+      apu->ch3.pos = (apu->ch3.pos + 1) & 31;
+    }
+
+    // noise: period = divisor << clock_shift
+    if (apu->ch4.enabled && --apu->ch4.freq_timer == 0)
+    {
+      uint32_t div = apu->ch4.divisor_code == 0 ? 8 : apu->ch4.divisor_code * 16;
+      apu->ch4.freq_timer = div << apu->ch4.clock_shift;
+
+      uint16_t x = (apu->ch4.lfsr ^ (apu->ch4.lfsr >> 1)) & 1;
+      apu->ch4.lfsr = (apu->ch4.lfsr >> 1) | (x << 14);
+
+      if (apu->ch4.width_mode)
+        apu->ch4.lfsr = (apu->ch4.lfsr & ~(1 << 6)) | (x << 6);
+    }
+
+    // ticks back to 44100Hz
+    apu->sample_accumulator += APU_SAMPLE_RATE;
+
+    if (apu->sample_accumulator < CPU_FREQUENCY)
+      continue;
+    
+    apu->sample_accumulator -= CPU_FREQUENCY;
+
+    if (apu->sample_count >= APU_MAX_SAMPLES)
+      continue;
+
+    float ch[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    if (apu->ch1.enabled && apu->ch1.dac)
+      ch[0] = (DUTY_TABLE[apu->ch1.duty][apu->ch1.duty_pos] ? apu->ch1.envelope.volume : 0) / 7.5f - 1.0f;
+
+    if (apu->ch2.enabled && apu->ch2.dac)
+      ch[1] = (DUTY_TABLE[apu->ch2.duty][apu->ch2.duty_pos] ? apu->ch2.envelope.volume : 0) / 7.5f - 1.0f;
+
+    // volume_code 0 means mute
+    if (apu->ch3.enabled && apu->ch3.dac && apu->ch3.volume_code != 0)
+    {
+      // wave RAM = registers[0x20 to 0x2F] 
+      // even pos = high nibble
+      uint8_t byte = apu->registers[0x20 + (apu->ch3.pos >> 1)];
+      uint8_t sample = (apu->ch3.pos & 1) ? (byte & 0x0F) : (byte >> 4);
+
+      // NR32: 2 = 50%, 3 = 25%, 1 = 100%
+      if (apu->ch3.volume_code == 2)
+        sample >>= 1;
+      else if (apu->ch3.volume_code == 3)
+        sample >>= 2;
+
+      ch[2] = sample / 7.5f - 1.0f;
+    }
+
+    if (apu->ch4.enabled && apu->ch4.dac)
+      ch[3] = ((apu->ch4.lfsr & 1) ? 0 : apu->ch4.envelope.volume) / 7.5f - 1.0f; // output is inverted bit 0
+
+    uint8_t pan = apu->registers[0x15]; // NR51: bits 4-7 left ch1-4, bits 0-3 right ch1-4
+    uint8_t vol = apu->registers[0x14]; // NR50: bits 4-6 left vol, bits 0-3 right vol
+
+    float left = 0.0f;
+    float right = 0.0f;
+
+    for (uint8_t i = 0; i < 4; i++)
+    {
+      if (pan & (0x10 << i))
+        left += ch[i];
+      if (pan & (0x01 << i))
+        right += ch[i];
+    }
+
+    // NR50 volume 0-7 -> (vol+1)/8
+    left *= (((vol >> 4) & 7) + 1) / 64.0f;
+    right *= ((vol & 7) + 1) / 64.0f;
+
+    apu->buffer[apu->sample_count * 2] = left;
+    apu->buffer[apu->sample_count * 2 + 1] = right;
+    apu->sample_count++;
+  }
+}
