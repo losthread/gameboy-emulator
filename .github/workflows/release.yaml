@@ -29,24 +29,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install SDL3 build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+            libdecor-0-dev libasound2-dev libpulse-dev libudev-dev \
+            libdbus-1-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
+            libdrm-dev libgbm-dev libpipewire-0.3-dev
+
       - name: Build (macOS/Linux)
         if: runner.os != 'Windows'
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build
-          cp build/gameboy gameboy-${{matrix.name }}
+          cp build/gameboy gameboy-${{ matrix.name }}
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
         run: |
           cmake -S . -B build
           cmake --build build --config Release
-          Copy-Item build/Release/gameboy.exe gameboy-${{matrix.name }}.exe
+          Copy-Item build/Release/gameboy.exe gameboy-${{ matrix.name }}.exe
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: gameboy-${matrix.name}}
+          name: gameboy-${{ matrix.name }}
           path: gameboy-*
 
   release:
