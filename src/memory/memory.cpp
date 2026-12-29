@@ -54,7 +54,7 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
 
   // OAM
   if (address <= 0xFE9F)
-    return memory->data[address];
+    return Read_PPU(memory->ppu, address);
 
   // unusable memory
   if (address <= 0xFEFF)
@@ -167,6 +167,14 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
     if (address >= 0xFF10 && address <= 0xFF3F)
     {
       Write_APU(memory->apu, address, value);
+      return;
+    }
+    if (address == 0xFF46)
+    {
+      // OAM DMA: copy 160 bytes from value << 8 into OAM
+      uint16_t source = value << 8;
+      for (uint16_t i = 0; i < 0xA0; i++)
+        memory->ppu->oam[i] = Read_memory(memory, source + i);
       return;
     }
     if (address >= 0xFF40 && address <= 0xFF4B)
