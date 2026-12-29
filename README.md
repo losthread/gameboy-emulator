@@ -63,7 +63,7 @@ Some of [Blargg's test ROMs](https://github.com/retrio/gb-test-roms) inside ./te
 
 ## AI disclosure
 
-AI assistance was used to debug some errors for failing tests, some bitwise operations, and components like the APU and some parts of the CPU.
+AI assistance was used to debug some errors for failing tests and release, some bitwise operations, and components like the APU and some parts of the CPU.
 
 ## References
 
