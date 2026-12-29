@@ -18,6 +18,7 @@
 struct Memory
 {
   uint8_t data[0x10000];
+  uint8_t key1; // CGB KEY1 speed switch register (0xFF4D)
 
   ROM *rom;
   PPU *ppu;
@@ -38,6 +39,6 @@ uint8_t Read_memory(Memory *memory, uint16_t address);
 void Write_memory(Memory *memory, uint16_t address, uint8_t value);
 
 // advance timer, PPU and serial for elapsed T-cycles
-void Tick_memory(Memory *memory, uint32_t cycles);
+void Tick_memory(Memory *memory, uint32_t cycles, bool double_speed = false);
 
 #endif

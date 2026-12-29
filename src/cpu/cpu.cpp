@@ -62,17 +62,30 @@ static void set_flag(CPU *cpu, uint8_t flag, bool on)
  */
 void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
 {
-  cpu->a = 0x01; // accumulator
-  cpu->f = 0xB0; // flags register (upper nibble holds Z, N, H, C flags)
-
-  cpu->b = 0x00;
-  cpu->c = 0x13;
-
-  cpu->d = 0x00;
-  cpu->e = 0xD8;
-
-  cpu->h = 0x01;
-  cpu->l = 0x4D;
+  // post boot register values
+  if (memory->rom != nullptr && memory->rom->cgb)
+  {
+    // CGB: A = 0x11 lets software detect CGB mode
+    cpu->a = 0x11;
+    cpu->f = 0x80;
+    cpu->b = 0x00;
+    cpu->c = 0x00;
+    cpu->d = 0xFF;
+    cpu->e = 0x56;
+    cpu->h = 0x00;
+    cpu->l = 0x0D;
+  }
+  else
+  {
+    cpu->a = 0x01; // accumulator
+    cpu->f = 0xB0; // flags register (upper nibble holds Z, N, H, C flags)
+    cpu->b = 0x00;
+    cpu->c = 0x13;
+    cpu->d = 0x00;
+    cpu->e = 0xD8;
+    cpu->h = 0x01;
+    cpu->l = 0x4D;
+  }
 
   cpu->sp = 0xFFFE; // stack pointer
   cpu->pc = 0x0100; // program counter
@@ -80,6 +93,7 @@ void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
   cpu->ime = false; // interrupt master enable flag
   cpu->halted = false; // CPU halted
   cpu->stopped = false; // CPU stop on low power
+  cpu->double_speed = false; // CGB double speed mode
   cpu->halt_bug = false; // DMG halt bug condition
   cpu->ime_delay = 0; // delay to enable/disable IME after EI/DI
 
@@ -92,7 +106,8 @@ void Initialize_CPU(CPU *cpu, Memory *memory, Interrupt *interrupt)
 // tick peripherals and record elapsed cycles
 static void tick_cpu(CPU *cpu, uint32_t cycles)
 {
-  Tick_memory(cpu->memory, cycles);
+  // double speed handled per peripheral in Tick_memory
+  Tick_memory(cpu->memory, cycles, cpu->double_speed);
   cpu->cycles += cycles;
 }
 
@@ -612,6 +627,15 @@ void Step_CPU(CPU *cpu)
     case 0x10: // STOP
     {
       fetch_byte(cpu);
+
+      // CGB speed switch: KEY1 bit 0 is armed and STOP toggles speed
+      if (cpu->memory->rom->cgb && (cpu->memory->key1 & 0x01))
+      {
+        cpu->double_speed = !cpu->double_speed;
+        cpu->memory->key1 = (cpu->memory->key1 & ~0x01) | (cpu->double_speed ? 0x80 : 0x00);
+        break;
+      }
+
       cpu->stopped = true;
       break;
     }

@@ -21,6 +21,7 @@
 void Initialize_memory(Memory *memory)
 {
   std::memset(memory->data, 0, sizeof(memory->data));
+  memory->key1 = 0;
 }
 
 
@@ -74,6 +75,10 @@ uint8_t Read_memory(Memory *memory, uint16_t address)
       return Read_APU(memory->apu, address);
     if (address >= 0xFF40 && address <= 0xFF4B)
       return Read_PPU(memory->ppu, address);
+
+    // CGB KEY1: bit 7 has current speed, bit 0 has switch armed, others read 1
+    if (address == 0xFF4D)
+      return memory->rom->cgb ? ((memory->key1 & 0x81) | 0x7E) : 0xFF;
 
     return 0xFF;
   }
@@ -169,6 +174,12 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
       Write_PPU(memory->ppu, address, value, memory->interrupt);
       return;
     }
+    if (address == 0xFF4D)
+    {
+      if (memory->rom->cgb)
+        memory->key1 = value & 0x01;
+      return;
+    }
   }
 
   // HRAM
@@ -184,10 +195,13 @@ void Write_memory(Memory *memory, uint16_t address, uint8_t value)
 
 
 // advance timer, PPU and serial for elapsed T-cycles
-void Tick_memory(Memory *memory, uint32_t cycles)
+void Tick_memory(Memory *memory, uint32_t cycles, bool double_speed)
 {
+  // in double speed DIV/timer run at 2x, but PPU, serial and APU stay at real-time speed
+  uint32_t slow_cycles = double_speed ? cycles / 2 : cycles;
+
   Update_timer(memory->timer, cycles, &memory->interrupt->flags);
-  Update_PPU(memory->ppu, cycles, memory->interrupt);
-  Update_serial(memory->serial, cycles, memory->interrupt);
-  Update_APU(memory->apu, cycles);
+  Update_PPU(memory->ppu, slow_cycles, memory->interrupt);
+  Update_serial(memory->serial, slow_cycles, memory->interrupt);
+  Update_APU(memory->apu, slow_cycles);
 }

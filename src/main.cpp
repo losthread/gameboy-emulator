@@ -138,7 +138,7 @@ int main(int argc, char* argv[])
     while (frame_cycles < 70224)
     {
       Step_CPU(&cpu);
-      frame_cycles += cpu.cycles;
+      frame_cycles += cpu.double_speed ? cpu.cycles / 2 : cpu.cycles;
       
       // serial output for Blargg's test ROMs
       bool active = serial.control & 0x80;

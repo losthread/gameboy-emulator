@@ -31,6 +31,7 @@ struct CPU
   bool ime;
   bool halted;
   bool stopped;
+  bool double_speed; // CGB double speed mode (KEY1)
   bool halt_bug;
   uint8_t ime_delay;
 
