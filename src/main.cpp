@@ -191,6 +191,58 @@ int main(int argc, char* argv[])
         running = false;
       else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)
         running = false;
+      else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+      {
+        bool pressed = event.type == SDL_EVENT_KEY_DOWN;
+
+        switch (event.key.key)
+        {
+          case SDLK_D:
+          case SDLK_RIGHT:
+            Set_joypad_button(&joypad, RIGHT, pressed, &interrupt);
+            break;
+
+          case SDLK_A:
+          case SDLK_LEFT:
+            Set_joypad_button(&joypad, LEFT, pressed, &interrupt);
+            break;
+
+          case SDLK_W:
+          case SDLK_UP:
+            Set_joypad_button(&joypad, UP, pressed, &interrupt);
+            break;
+
+          case SDLK_S:
+          case SDLK_DOWN:
+            Set_joypad_button(&joypad, DOWN, pressed, &interrupt);
+            break;
+
+          case SDLK_Z:
+            Set_joypad_button(&joypad, BUTTON_A, pressed, &interrupt);
+            break;
+
+          case SDLK_X:
+            Set_joypad_button(&joypad, BUTTON_B, pressed, &interrupt);
+            break;
+
+          case SDLK_RETURN:
+            Set_joypad_button(&joypad, BUTTON_START, pressed, &interrupt);
+            break;
+
+          case SDLK_RSHIFT:
+            Set_joypad_button(&joypad, BUTTON_SELECT, pressed, &interrupt);
+            break;
+        }
+      }
+
+      else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+      {
+        // release all
+        for (uint8_t button = RIGHT; button <= BUTTON_START; button++)
+        {
+          Set_joypad_button(&joypad, button, false, &interrupt);
+        }
+      }
     }
 
     // pace to 59.73Hz (around 70k T cyles/frame)
