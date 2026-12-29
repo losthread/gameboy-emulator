@@ -33,7 +33,7 @@ uint8_t Read_APU(APU *apu, uint16_t address)
     0x80, 0x3F, 0x00, 0xFF, 0xBF, // NR10-14
     0xFF, 0x3F, 0x00, 0xFF, 0xBF, // NR21-24 and 0xFF15 unused
     0x7F, 0xFF, 0x9F, 0xFF, 0xBF, // NR30-34
-    0xFF, 0xFF, 0x00, 0xFF, 0xBF, // NR41-44 and 0xFF1F unused
+    0xFF, 0xFF, 0x00, 0x00, 0xBF, // NR41-44 and 0xFF1F unused
     0x00, 0x00 // NR50-51
   };
 
@@ -41,7 +41,18 @@ uint8_t Read_APU(APU *apu, uint16_t address)
 
   // wave RAM
   if(address >= 0xFF30)
+  {
+    // while channel 3 is on: CGB returns the byte being played and DMG returns 0xFF
+    if (apu->ch3.enabled)
+    {
+      if (apu->cgb)
+        return apu->registers[0x20 + (apu->ch3.pos >> 1)];
+
+      return 0xFF;
+    }
+
     return apu->registers[index];
+  }
 
   // NR52
   if (address == 0xFF26)
@@ -61,6 +72,10 @@ uint8_t Read_APU(APU *apu, uint16_t address)
 
     return status;
   }
+
+  // unused registers 0xFF27-0xFF2F always read as 1
+  if (address >= 0xFF27)
+    return 0xFF;
 
   return apu->registers[index] | OR_MASK[index];
 }
@@ -101,17 +116,36 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
   }
 
   // while powered off only wave RAM is writeable
-  if (!apu->registers[0x16] & 0x80)
+  if (!(apu->registers[0x16] & 0x80))
   {
     if (address >= 0xFF30)
       apu->registers[index] = value;
     return;
   }
 
+  // ignore unused registers 0xFF27-0xFF2F
+  if (address >= 0xFF27 && address < 0xFF30)
+    return;
+
+  // while channel 3 is on, wave RAM writes go to the byte being played
+  if (address >= 0xFF30 && apu->ch3.enabled)
+  {
+    apu->registers[0x20 + (apu->ch3.pos >> 1)] = value;
+    return;
+  }
+
+  uint8_t old_value = apu->registers[index];
   apu->registers[index] = value;
 
   switch (address)
   {
+    // NR10: bits 4-6 sweep period, bit 3 negate, bits 0-2 shift
+    case 0xFF10:
+      // exiting negate mode after a negate calculation disables channel 1
+      if ((old_value & 0x08) && !(value & 0x08) && apu->ch1.sweep_negate_used)
+        apu->ch1.enabled = false;
+      break;
+
     // NR11: bits 6-7 duty and 0-5 length load
     case 0xFF11:
       apu->ch1.duty = value >> 6;
@@ -125,20 +159,38 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
         apu->ch1.enabled = false;
       break;
 
+    // NR13: frequency low 8 bits, takes effect at next timer reload
+    case 0xFF13:
+      apu->ch1.freq = ((apu->registers[0x04] & 7) << 8) | value;
+      break;
+
     // NR14: bit 7 trigger, bit 6 length enable, bits 0-2 freq high
     case 0xFF14:
+    {
+      SquareChannel *channel = &apu->ch1;
+      channel->freq = ((value & 7) << 8) | apu->registers[0x03];
+      bool old_length_enable = channel->length_enable;
+      bool reloaded = false;
+      channel->length_enable = value & 0x40; // NR14 bit 6
+      // enabling length in the first half of a length period clocks it once
+      if (!old_length_enable && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
+
       if (value & 0x80)
       {
-        SquareChannel *channel = &apu->ch1;
-
         channel->dac = (apu->registers[0x02] & 0xF8) != 0; // NR12 bits 3-7 zero means dac off
         channel->enabled = channel->dac;
         channel->duty = apu->registers[0x01] >> 6; // NR11 bits 6-7
         channel->freq = ((apu->registers[0x04] & 7) << 8) | apu->registers[0x03]; // 11-bit frequency
         channel->freq_timer = (2048 - channel->freq) * 4;
-        channel->length_enable = apu->registers[0x04] & 0x40; // NR14 bit 6
         if (channel->length == 0)
+        {
           channel->length = 64;
+          reloaded = true;
+        }
 
         channel->envelope.volume = apu->registers[0x02] >> 4; // NR12 bits 4-7 initial volume
         channel->envelope.dir_up = apu->registers[0x02] & 0x08; // NR12 bit 3
@@ -152,15 +204,30 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
         channel->sweep_timer = channel->sweep_period ? channel->sweep_period : 8;
         channel->sweep_shadow = channel->freq;
         channel->sweep_enabled = channel->sweep_period != 0 || channel->sweep_shift != 0;
+        channel->sweep_negate_used = false;
 
         // overflow check on trigger when shift is not 0
         uint16_t delta = channel->sweep_shadow >> channel->sweep_shift;
         uint16_t sweep_calculation = channel->sweep_negate ? channel->sweep_shadow - delta : channel->sweep_shadow + delta;
 
-        if (channel->sweep_shift != 0 && sweep_calculation > 2047)
+        if (channel->sweep_shift != 0)
+        {
+          if (channel->sweep_negate)
+            channel->sweep_negate_used = true;
+
+          if (sweep_calculation > 2047)
+            channel->enabled = false;
+        }
+      }
+
+      // trigger that unfreezes an enabled length clocks it once
+      if ((value & 0x80) && reloaded && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
           channel->enabled = false;
       }
       break;
+    }
   
 
     // NR21 duty and length
@@ -176,27 +243,53 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
         apu->ch2.enabled = false;
       break;
 
+    // NR23: frequency low 8 bits
+    case 0xFF18:
+      apu->ch2.freq = ((apu->registers[0x09] & 7) << 8) | value;
+      break;
+
     // NR24: trigger, length enable and freq high
     case 0xFF19:
+    {
+      SquareChannel *channel = &apu->ch2;
+      channel->freq = ((value & 7) << 8) | apu->registers[0x08];
+      bool old_length_enable = channel->length_enable;
+      bool reloaded = false;
+      channel->length_enable = value & 0x40;
+      // enabling length in the first half of a length period clocks it once
+      if (!old_length_enable && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
+
       if (value & 0x80)
       {
-        SquareChannel *channel = &apu->ch2;
-
         channel->dac = (apu->registers[0x07] & 0xF8) != 0;
         channel->enabled = channel->dac;
         channel->duty = apu->registers[0x06] >> 6; // NR21 bits 6-7
         channel->freq = ((apu->registers[0x09] & 7) << 8) | apu->registers[0x08];
         channel->freq_timer = (2048 - channel->freq) * 4;
-        channel->length_enable = apu->registers[0x09] & 0x40;
         if (channel->length == 0)
+        {
           channel->length = 64;
+          reloaded = true;
+        }
 
         channel->envelope.volume = apu->registers[0x07] >> 4;
         channel->envelope.dir_up = apu->registers[0x07] & 0x08;
         channel->envelope.period = apu->registers[0x07] & 7;
         channel->envelope.timer = channel->envelope.period ? channel->envelope.period : 8;
       }
+
+      // trigger that unfreezes an enabled length clocks it once
+      if ((value & 0x80) && reloaded && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
       break;
+    }
 
     // NR30: bit 7 dac enable and no volume
     case 0xFF1A:
@@ -210,23 +303,50 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
       apu->ch3.length = 256 - value;
       break;
 
+    // NR33: frequency low 8 bits
+    case 0xFF1D:
+      apu->ch3.freq = ((apu->registers[0x0E] & 7) << 8) | value;
+      break;
+
     // NR34: trigger, length enable and freq high
     case 0xFF1E:
+    {
+      WaveChannel *channel = &apu->ch3;
+      channel->freq = ((value & 7) << 8) | apu->registers[0x0D];
+      bool old_length_enable = channel->length_enable;
+      bool reloaded = false;
+      channel->length_enable = value & 0x40;
+      // enabling length in the first half of a length period clocks it once
+      if (!old_length_enable && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
+
       if (value & 0x80)
       {
-        WaveChannel *channel = &apu->ch3;
-
         channel->dac = apu->registers[0x0A] & 0x80; // NR30 bit 7
         channel->enabled = channel->dac;
         channel->freq = ((apu->registers[0x0E] & 7) << 8) | apu->registers[0x0D];
-        channel->freq_timer = (2048 - channel->freq);
+        // 32 nibbles per period
+        channel->freq_timer = (2048 - channel->freq) * 2 + 6;
         channel->volume_code = (apu->registers[0x0C] >> 5) & 3; // NR32 bits 5-6
-        channel->length_enable = apu->registers[0x0E] & 0x40;
         if (channel->length == 0)
+        {
           channel->length = 256;
+          reloaded = true;
+        }
         channel->pos = 0;
       }
+
+      // trigger that unfreezes an enabled length clocks it once
+      if ((value & 0x80) && reloaded && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
       break;
+    }
 
     // NR41: only bits 0-5 length load
     case 0xFF20:
@@ -242,32 +362,52 @@ void Write_APU(APU *apu, uint16_t address, uint8_t value)
 
     // NR44: trigger, length enable
     case 0xFF23:
+    {
+      NoiseChannel *channel = &apu->ch4;
+      bool old_length_enable = channel->length_enable;
+      bool reloaded = false;
+      channel->length_enable = value & 0x40;
+      // enabling length in the first half of a length period clocks it once
+      if (!old_length_enable && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
+
       if (value & 0x80)
       {
-        NoiseChannel *channel = &apu->ch4;
-
-        channel->dac = (apu->registers[0x12] & 0xF8) != 0; // NR42 bits 3-7
+        channel->dac = (apu->registers[0x11] & 0xF8) != 0; // NR42 bits 3-7
         channel->enabled = channel->dac;
-        channel->length_enable = apu->registers[0x14] & 0x40;
         if (channel->length == 0)
+        {
           channel->length = 64;
+          reloaded = true;
+        }
 
-        channel->envelope.volume = apu->registers[0x12] >> 4;
-        channel->envelope.dir_up = apu->registers[0x12] & 0x08;
-        channel->envelope.period = apu->registers[0x12] & 7;
+        channel->envelope.volume = apu->registers[0x11] >> 4;
+        channel->envelope.dir_up = apu->registers[0x11] & 0x08;
+        channel->envelope.period = apu->registers[0x11] & 7;
         channel->envelope.timer = channel->envelope.period ? channel->envelope.period : 8;
 
         channel->lfsr = 0x7FFF; // 15 bit LFSR all ones on trigger
         // NR43: bits 4-7 clock shift, bit 3 width, bits 0-2 divisor code
-        channel->clock_shift = (apu->registers[0x13] >> 4) & 0x0F;
-        channel->width_mode = apu->registers[0x13] & 0x08;
-        channel->divisor_code = apu->registers[0x13] & 7;
+        channel->clock_shift = (apu->registers[0x12] >> 4) & 0x0F;
+        channel->width_mode = apu->registers[0x12] & 0x08;
+        channel->divisor_code = apu->registers[0x12] & 7;
 
         // divisor codes 1-7 = 16 * r and 0 = 8
         uint32_t div = channel->divisor_code == 0 ? 8 : channel->divisor_code * 16;
         channel->freq_timer = div << channel->clock_shift;
       }
+
+      // trigger that un-freezes an enabled length clocks it once
+      if ((value & 0x80) && reloaded && channel->length_enable && (apu->fs_step & 1) && channel->length > 0)
+      {
+        if (--channel->length == 0)
+          channel->enabled = false;
+      }
       break;
+    }
   }
 }
 
@@ -316,25 +456,38 @@ void Update_APU(APU *apu, uint32_t cycles)
           {
             SquareChannel *channel = &apu->ch1;
 
+            // sweep enabled state is latched at trigger but NR10 values are live
             if (channel->sweep_enabled && --channel->sweep_timer == 0)
             {
-              channel->sweep_timer = channel->sweep_period ? channel->sweep_period : 8;
+              uint8_t sweep_period = (apu->registers[0x00] >> 4) & 7;
+              uint8_t sweep_shift = apu->registers[0x00] & 7;
+              bool sweep_negate = apu->registers[0x00] & 0x08;
 
-              if (channel->sweep_period != 0)
+              // period 0 ticks at 8 but no sweep
+              channel->sweep_timer = sweep_period ? sweep_period : 8;
+
+              if (sweep_period != 0)
               {
-                uint16_t delta = channel->sweep_shadow >> channel->sweep_shift;
-                uint16_t freq = channel->sweep_negate ? channel->sweep_shadow - delta : channel->sweep_shadow + delta;
+                uint16_t delta = channel->sweep_shadow >> sweep_shift;
+                uint16_t freq = sweep_negate ? channel->sweep_shadow - delta : channel->sweep_shadow + delta;
+
+                if (sweep_negate)
+                  channel->sweep_negate_used = true;
 
                 if (freq > 2047)
                   channel->enabled = false;
-                else if (channel->sweep_shift != 0)
+                else if (sweep_shift != 0)
                 {
                   channel->sweep_shadow = freq;
                   channel->freq = freq;
 
+                  // write the new frequency back into NR13/NR14
+                  apu->registers[0x03] = freq & 0xFF;
+                  apu->registers[0x04] = (apu->registers[0x04] & 0xF8) | ((freq >> 8) & 7);
+
                   // second overflow check with the new frequency
-                  uint16_t next_delta = channel->sweep_shadow >> channel->sweep_shift;
-                  uint16_t next = channel->sweep_negate ? channel->sweep_shadow - next_delta : channel->sweep_shadow + next_delta; 
+                  uint16_t next_delta = channel->sweep_shadow >> sweep_shift;
+                  uint16_t next = sweep_negate ? channel->sweep_shadow - next_delta : channel->sweep_shadow + next_delta;
 
                   if (next > 2047)
                     channel->enabled = false;

@@ -36,7 +36,8 @@ struct SquareChannel
   uint8_t sweep_shift; // NR10 bits 0-2
   uint8_t sweep_timer;
   bool sweep_negate; // NR10 bit 3
-  bool sweep_enabled; // period or shift nonzero
+  bool sweep_enabled; // period or shift nonzero at trigger
+  bool sweep_negate_used; // a negate calculation happened since trigger
   uint16_t sweep_shadow; // freq before last sweep step
 };
 
@@ -79,6 +80,7 @@ struct APU
   uint16_t fs_cycles; // counts to 8192
   uint16_t fs_step; // 0-7
   uint32_t sample_accumulator; // fractional cycle accumulator for sampling
+  bool cgb; // CGB mode
 
   // interleaved stereo float frames since last drian
   float buffer[APU_MAX_SAMPLES * 2];
