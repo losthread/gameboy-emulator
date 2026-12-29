@@ -22,6 +22,7 @@
 #include "cpu.hpp"
 #include "memory.hpp"
 #include "rom.hpp"
+#include "apu.hpp"
 
 int main(int argc, char* argv[]) 
 {
@@ -31,7 +32,7 @@ int main(int argc, char* argv[])
     return 1;
   }
 
-  if (!SDL_Init(SDL_INIT_VIDEO))
+  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
   {
     std::cerr << "SDL_Init Error: " << SDL_GetError() << "\n";
     return 1;
@@ -67,12 +68,29 @@ int main(int argc, char* argv[])
     return 1;
   }
 
+  // 2 = stereo, 44100 = APU_SAMPLE_RATE
+  SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, APU_SAMPLE_RATE};
+  SDL_AudioStream *audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+
+  if (audio == nullptr)
+  {
+    std::cerr << "SDL_OpenAudioDeviceStream Error: " << SDL_GetError() << "\n";
+    SDL_DestroyTexture(texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 1;
+  }
+
+  SDL_ResumeAudioStreamDevice(audio);
+
   // green colors
   static const uint32_t PALETTE[4] = {0xFFE0F8D0, 0xFF88C070, 0xFF346856, 0xFF081820};
   uint32_t pixels[160 * 144];
   double next_frame = SDL_GetTicks();
 
   PPU ppu = {};
+  APU apu = {};
   Memory memory = {};
   ROM cartridge = {};
   Timer timer = {};
@@ -82,6 +100,7 @@ int main(int argc, char* argv[])
   CPU cpu = {};
 
   Initialize_PPU(&ppu);
+  Initialize_APU(&apu);
   Initialize_timer(&timer);
   Initialize_serial(&serial);
   Initialize_joypad(&joypad);
@@ -89,6 +108,7 @@ int main(int argc, char* argv[])
   Initialize_CPU(&cpu, &memory, &interrupt);
 
   memory.ppu = &ppu;
+  memory.apu = &apu;
   memory.timer = &timer;
   memory.serial = &serial;
   memory.joypad = &joypad;
@@ -153,6 +173,16 @@ int main(int argc, char* argv[])
     SDL_RenderTexture(renderer, texture, nullptr, nullptr);
     SDL_RenderPresent(renderer);
 
+    // queue this frame's audio samples
+    if (apu.sample_count > 0)
+    {
+      // remove if queue backed up (> ~0.25s)
+      if (SDL_GetAudioStreamQueued(audio) < APU_SAMPLE_RATE * 2 * (int)sizeof(float) / 4)
+        SDL_PutAudioStreamData(audio, apu.buffer, apu.sample_count * 2 * sizeof(float));
+
+      apu.sample_count = 0;
+    }
+
     // event names
     SDL_Event event;
     while (SDL_PollEvent(&event))
@@ -173,6 +203,7 @@ int main(int argc, char* argv[])
   }
 
   // clear memory
+  SDL_DestroyAudioStream(audio);
   SDL_DestroyTexture(texture);
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
