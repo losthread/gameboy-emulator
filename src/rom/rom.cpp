@@ -63,6 +63,8 @@ bool Parse_ROM_header(ROM *rom)
   // extract cartridge metadata
   rom->title = std::string(rom->data.begin() + 0x134, rom->data.begin() + 0x143);
 
+  rom->cgb = (rom->data[0x143] & 0x80) != 0; // 0x80 or 0xC0 = CGB capable
+
   rom->cartridge_type = rom->data[0x147];
 
   // the header only stores the size codes not the actual size

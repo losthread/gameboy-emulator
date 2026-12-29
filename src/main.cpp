@@ -121,6 +121,7 @@ int main(int argc, char* argv[])
     return 1;
   }
 
+  apu.cgb = cartridge.cgb;
   Initialize_MBC(&cartridge);
   Initialize_memory(&memory);
   Initialize_CPU(&cpu, &memory, &interrupt);

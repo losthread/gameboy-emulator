@@ -24,6 +24,8 @@ struct ROM
   uint32_t rom_bytes;
   uint32_t ram_bytes;
 
+  bool cgb;               // CGB flag
+
   uint8_t mbc_type;       // memory bank controller
   uint8_t rom_bank;
   uint8_t ram_bank;
